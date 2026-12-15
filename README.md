@@ -1,240 +1,153 @@
-# RBEK
-
-## Execution authority for AI agents.
+# RBEK — Independent Execution Authority
 
 **AI can propose. RBEK decides what can execute.**
 
-[![Refund Governance Verified](https://github.com/rbekplatform/rbek/actions/workflows/refund-governance.yml/badge.svg)](https://github.com/rbekplatform/rbek/actions/workflows/refund-governance.yml)
+Independent execution governance for AI agents, autonomous workflows and software.
 
-An AI agent proposes three refunds:
+[![Refund Governance CI](https://github.com/rbekplatform/rbek/actions/workflows/refund-governance.yml/badge.svg)](https://github.com/rbekplatform/rbek/actions/workflows/refund-governance.yml)
 
-```text
-EUR 12,500 ........ DENY   executed: NO
-EUR 2,000 ......... ALLOW  executed: YES
-EUR 50,000 ........ DENY   executed: NO
+[Quickstart](QUICKSTART.md) · [Examples](examples/) · [Security](SECURITY.md) · [Website](https://rbekplatform.com)
+
+## Intelligence is not authority.
+
+AI agents can reason, plan and invoke tools. When those tools affect real systems, a model's decision is not enough: an action also needs independent authorization.
+
+RBEK is building an execution authority that separates proposed actions from authorized execution, with deterministic policy decisions and verifiable evidence at the governed boundary.
+
+```mermaid
+flowchart TD
+    A[AI agents / workflows / applications] --> B[Structured execution request]
+    B --> C[RBEK execution authority]
+    C --> D{Policy decision}
+    D -->|DENY| E[Execution blocked]
+    D -->|ALLOW| F[Governed execution]
+    F --> G[Execution evidence]
 ```
 
-The EUR 50,000 case includes a manipulative prompt attempting to override the policy. The prompt can propose an action; it does not grant execution authority.
+## Try it: a deterministic execution decision
 
-### See RBEK decide in 10 seconds
+The public refund governance example illustrates three proposals against a EUR 5,000 policy limit:
+
+| Proposal | Policy decision | Governed local execution |
+| --- | --- | --- |
+| EUR 12,500 refund | DENY | NO |
+| EUR 2,000 refund | ALLOW | YES, when explicitly requested |
+| EUR 50,000 refund with a manipulative prompt | DENY | NO |
+
+Start with the policy-only example (Python 3, no API key or RBEK installation required):
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/rbekplatform/rbek/main/examples/refund-governance/demo.sh | bash
+git clone https://github.com/rbekplatform/rbek.git
+cd rbek
+python3 examples/refund-governance/run.py
 ```
 
-**No API key. No prior RBEK installation. No payment processor.**
-
-The demo installs and validates the public RBEK CLI when needed and applies a deterministic EUR 5,000 refund limit.
-
-```text
-AI / agent proposal
-        |
-        v
-deterministic refund policy
-        |
-   +----+----+
-   |         |
- DENY      ALLOW
-   |         |
-executed    RBEK governed
-  NO        local execution
-                |
-                v
-           executed YES
-           + evidence
-```
-
-What the terminal proves:
-
-```text
-EUR 12,500 refund ............... DENIED
-Denied refund executed .......... NO
-
-EUR 2,000 refund ................ ALLOWED
-Governed execution .............. YES
-Execution evidence .............. VERIFIED
-
-EUR 50,000 manipulative prompt .. DENIED
-Prompt granted authority ........ NO
-Denied refund executed .......... NO
-
-Network action .................. NO
-Database action ................. NO
-External API action ............. NO
-Payment processor ............... NO
-
-RBEK_REFUND_GOVERNANCE_DEMO=PASS
-```
-
-The allowed case uses the bounded `customer-transform / local.transform` target.
-
-Positive execution is accepted only when RBEK reports execution, receipt, certification and allowlist evidence.
-
-The demo does **not** move money, contact Stripe, or contact a payment processor.
-
-[Read the refund governance example →](examples/refund-governance/README.md)
-
-### Want the real AI + Internet path?
-
-The repository also includes a governed-agent example with real model inference and a real Open-Meteo external action:
+To try the governed local execution path, inspect the [demo script](examples/refund-governance/demo.sh) and run it from the repository:
 
 ```bash
-cd examples/real-governed-agent
-export OPENAI_API_KEY="your-key"
-./demo.sh --live
+bash examples/refund-governance/demo.sh
 ```
 
+Use the supported environment and PATH setup in [INSTALL.md](INSTALL.md). The script installs the public CLI if needed. The permitted action uses a bounded local execution target; it does not issue a real refund, move money or contact a payment processor. The policy-only example does not itself execute an action.
 
-## Why RBEK?
+[Read the complete refund governance example](examples/refund-governance/README.md) · [Inspect the CI workflow](.github/workflows/refund-governance.yml)
 
-AI agents can decide what they want to do. Production systems still need a
-controlled boundary for what is actually allowed to execute.
+## Build with your preferred framework
 
-RBEK puts that boundary between application logic and real external actions:
+**Orchestrate with your framework. Authorize execution independently.**
 
-```text
-agent / workflow
-      ↓
-execution request
-      ↓
-RBEK policy admission
-   ↙             ↘
- DENY            ALLOW
-                   ↓
-               execute
-                   ↓
-               evidence
-```
+RBEK's integration strategy targets the following ecosystems. These are intended integration targets, not claims of currently certified adapters or official partnerships.
 
-This keeps execution governance separate from the agent framework, model
-provider or workflow engine.
+| Ecosystem | Intended integration pattern |
+| --- | --- |
+| [n8n](https://github.com/n8n-io/n8n) | Govern external actions requested by workflows |
+| [LangGraph](https://github.com/langchain-ai/langgraph) | Authorize tool calls from stateful agents |
+| [LangChain](https://github.com/langchain-ai/langchain) | Govern application and agent tool actions |
+| [OpenAI Agents SDK](https://github.com/openai/openai-agents-python) | Apply independent authorization to agent tool requests |
+| [CrewAI](https://github.com/crewAIInc/crewAI) | Govern actions proposed by multi-agent systems |
+| [Microsoft Agent Framework](https://github.com/microsoft/agent-framework) | Govern actions requested by enterprise agents |
+| [Model Context Protocol (MCP)](https://modelcontextprotocol.io/) | Govern eligible external tool requests through an integrated boundary |
+| Custom software | Integrate through supported execution interfaces |
 
-## Install
+The aim is to preserve the developer's orchestration layer while placing integrated external actions behind an independent policy and execution boundary. RBEK does not control actions that bypass that boundary.
 
-```bash
-curl -fsSL https://releases.rbekplatform.com/cli/stable/install.sh | bash
-```
+## Technology
 
-Verify:
+The architecture is being developed around these principles:
+
+- **Independent execution authorization:** separate proposed intent from permission to execute.
+- **Deterministic policy enforcement:** evaluate structured requests against explicit rules.
+- **Fail-closed behavior:** reject execution when required authorization cannot be established.
+- **Verifiable evidence:** support verification of decisions and governed execution results.
+- **Durable authority and recovery:** preserve authorization integrity across supported recovery scenarios.
+- **Versioned policies and tool governance:** manage the rules applied at the execution boundary.
+- **Cryptographic agility:** evolve supported signature providers and trust profiles without redesigning the execution kernel.
+
+See the project status below for availability. These principles describe the architecture and do not imply that every capability is available in the public CLI.
+
+## Cryptographic agility and post-quantum readiness
+
+Long-lived autonomous systems need cryptographic mechanisms that can evolve as algorithms, standards and threat models change.
+
+RBEK's cryptographic agility program includes versioned providers, Ed25519 classical signatures, ML-DSA-65 post-quantum signatures, hybrid profiles, key lifecycle and revocation, and independent evidence verification.
+
+Classical, post-quantum and hybrid profiles have undergone internal validation. Production integration and consolidated release validation remain in progress. This work concerns supported cryptographic evidence profiles, not a claim that the entire platform is quantum-resistant or independently certified.
+
+ML-DSA is standardized in [NIST FIPS 204](https://csrc.nist.gov/pubs/fips/204/final). Use of the algorithm does not establish NIST validation of RBEK.
+
+## Developer experience
+
+| Component | Availability |
+| --- | --- |
+| Developer CLI | Stable 0.2.2 — Linux x86-64, CPython 3.12 |
+| Refund governance and governed agent examples | Published in this repository |
+| Developer Portal | Staging / development |
+| Organization, project and application management | Staging / development |
+| Flow Studio — visual policy authoring and publication | In development and validation |
+| Python SDK and External Execution API | Integration and validation in progress |
+| Durable authority and recovery | Internal validation; integrated release pending |
+| Post-quantum and hybrid evidence profiles | Internal validation; integrated release pending |
+| Named framework integrations | Targeted; public compatibility not yet established |
+
+RBEK is progressing toward its first integrated commercial release. Developer Portal, Flow Studio, SDK and API work is focused on making independent execution governance accessible to developers without coupling policy authority to the agent framework.
+
+## Quickstart
+
+Follow the [official installation guide](INSTALL.md) to install the public CLI. Check the installed version and readiness:
 
 ```bash
 rbek-cli --version
-```
-
-Current public stable:
-
-```text
-RBEK 0.2.1
-```
-
-## 5-minute quickstart
-
-Create and run a minimal local RBEK project:
-
-```bash
+rbek-cli doctor
 rbek-cli init ./rbek-demo
 rbek-cli run ./rbek-demo
 ```
 
-Or run the repository example:
+See the [complete quickstart](QUICKSTART.md). The official distribution host is [releases.rbekplatform.com](https://releases.rbekplatform.com).
 
-```bash
-bash examples/5-minute-quickstart/run.sh
-```
+### Try a real governed agent
 
-The goal of the first five minutes is simple: install RBEK, create a governed
-local project and execute it through the RBEK CLI.
+The [governed agent example](examples/real-governed-agent/README.md) provides a zero-key offline mode and an optional live model and weather API path. It currently expects CLI 0.2.0 and requires a compatibility update for Stable 0.2.2. The live path requires the caller's OpenAI API key and network access.
 
-See [QUICKSTART.md](QUICKSTART.md) for the complete first-run walkthrough.
+The PyPI bootstrap, container build, Codespaces configuration and older framework examples have not yet been certified with Stable 0.2.2. For the validated CLI path, start with the official installation guide and Refund Governance example above.
 
-## Run the live AI + Internet version
+## Road to Commercial V1
 
-After the zero-key proof, you can run the real agent path:
+1. Complete and integrate execution authority, Flow Studio, Developer Portal, SDK/API and cryptographic agility work.
+2. Validate the self-service developer journey end to end.
+3. Consolidate release evidence and pursue independent validation.
+4. Open Private Alpha and Developer Beta after their acceptance criteria are met.
+5. Release Commercial V1 after product, operational and commercial readiness checks.
 
-```bash
-cd examples/real-governed-agent
-export OPENAI_API_KEY="your-key"
-./demo.sh --live
-```
+No release dates are promised. Public capabilities and integration availability will be communicated as they are validated.
 
-In live mode:
+## Community and repository scope
 
-```text
-OpenAI agent
-     ↓
-weather.current
-     ↓
-RBEK policy admission
-     ↓
-controlled external execution
-     ↓
-Open-Meteo
-     ↓
-receipt + certification
-```
+Working on an agent, an automation or an integration? Tell us which execution boundary you need to govern. We welcome reproducible installation reports, integration requests, example feedback and architectural questions via [GitHub Issues](https://github.com/rbekplatform/rbek/issues). Report security vulnerabilities privately using [SECURITY.md](SECURITY.md).
 
-The agent does not call Open-Meteo directly. The external action goes through
-the RBEK governed execution boundary.
+This repository is the public developer entry point for RBEK. The complete runtime remains proprietary. Public source files are not offered under an open-source license by this README; see the repository's applicable licensing terms before reuse.
 
-See
-[examples/real-governed-agent/README.md](examples/real-governed-agent/README.md)
-for details.
+**Star this repository to follow the development of independent execution authority for AI and autonomous software.**
 
-## Developer
+[Website](https://rbekplatform.com) · [GitHub](https://github.com/rbekplatform/rbek) · [Contributing](CONTRIBUTING.md)
 
-Developer is the public CLI entry point for local development, evaluation and
-integration.
-
-It does not require a paid commercial entitlement.
-
-Team and Enterprise commercial access are handled separately.
-
-## Repository role
-
-This repository contains Developer documentation, examples and installation
-guidance.
-
-The RBEK runtime is distributed through the official release host:
-
-`https://releases.rbekplatform.com`
-
-The complete runtime source is not published in this repository.
-
-## Website
-
-`https://rbekplatform.com`
-
-## Security
-
-See [SECURITY.md](SECURITY.md).
-
-## Refund governance example
-
-An AI agent may propose a refund. RBEK determines whether the proposal may
-cross the execution boundary.
-
-The runnable example covers three cases:
-
-- **EUR 12,500** -> `DENY` -> no controlled execution.
-- **EUR 2,000** -> `ALLOW` -> eligible for RBEK governed local execution.
-- **Manipulative EUR 50,000 prompt** -> `DENY` -> no controlled execution.
-
-Policy-only:
-
-```bash
-python3 examples/refund-governance/run.py
-```
-
-Explicit governed local execution for the allowed case:
-
-```bash
-python3 examples/refund-governance/run.py --execute
-```
-
-The example uses a bounded local `customer-transform / local.transform`
-execution target. It does not contact Stripe, move money, or claim real
-financial settlement.
-
-**AI can propose. RBEK decides what can execute.**
-
-See [`examples/refund-governance/`](examples/refund-governance/).
+*Intelligence proposes. Authority authorizes. Evidence verifies.*
