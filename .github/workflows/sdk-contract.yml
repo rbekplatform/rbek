@@ -11,6 +11,8 @@ on:
       - "tests/integrations/test_crewai_offline.py"
       - "examples/openai-agents-governed-tool/**"
       - "tests/integrations/test_openai_agents_offline.py"
+      - "examples/n8n-governed-workflow/**"
+      - "examples/refund-governance/run.py"
   pull_request:
     paths:
       - ".github/workflows/sdk-contract.yml"
@@ -21,6 +23,8 @@ on:
       - "tests/integrations/test_crewai_offline.py"
       - "examples/openai-agents-governed-tool/**"
       - "tests/integrations/test_openai_agents_offline.py"
+      - "examples/n8n-governed-workflow/**"
+      - "examples/refund-governance/run.py"
   workflow_dispatch:
 
 permissions:
@@ -204,6 +208,70 @@ jobs:
           grep -Fxq 'OPENAI_AGENTS_LLM_INVOCATION=NO' "$RUNNER_TEMP/openai-agents-local.log"
           grep -Fxq 'OPENAI_AGENTS_EXTERNAL_API_EXECUTION=NO' "$RUNNER_TEMP/openai-agents-local.log"
           echo "OPENAI_AGENTS_CERTIFICATION=PASS"
+  n8n-offline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install pinned CLI without changing Stable
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          BASE="https://releases.rbekplatform.com/cli/stable/versions/0.2.2"
+          ROOT="$RUNNER_TEMP/sdk-cli-release"
+          VERSION_DIR="$ROOT/stable/versions/0.2.2"
+          BIN_DIR="$RUNNER_TEMP/sdk-cli-bin"
+          PREFIX="$RUNNER_TEMP/sdk-cli-install"
+          mkdir -p "$VERSION_DIR"
+          for file in install.sh rbek-cli-0.2.2.tar.gz rbek-cli-0.2.2.tar.gz.sha256; do
+            curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --max-time 90 "$BASE/$file" -o "$VERSION_DIR/$file"
+          done
+          (
+            cd "$VERSION_DIR"
+            printf '%s  %s\n' \
+              99b6e9fb4a6032ed8e280690eae13948ded10c97957ee91221f23af9d4746b92 install.sh \
+              29ac5919b796bd06639aa9b3e8ef777806ae5c580a06f3043f253c26f0c8786a rbek-cli-0.2.2.tar.gz | sha256sum -c -
+            test "$(cat rbek-cli-0.2.2.tar.gz.sha256)" = "29ac5919b796bd06639aa9b3e8ef777806ae5c580a06f3043f253c26f0c8786a  rbek-cli-0.2.2.tar.gz"
+          )
+          RBEK_VERSION=0.2.2 RBEK_CHANNEL=stable RBEK_RELEASE_BASE="$ROOT" \
+            RBEK_PYTHON="$(command -v python)" RBEK_INSTALL_PREFIX="$PREFIX" \
+            RBEK_BIN_DIR="$BIN_DIR" bash "$VERSION_DIR/install.sh"
+          test "$("$BIN_DIR/rbek-cli" --version)" = "RBEK 0.2.2"
+      - name: Install pinned n8n test runtime
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          mkdir -p "$RUNNER_TEMP/n8n-install"
+          npm install --prefix "$RUNNER_TEMP/n8n-install" --registry https://registry.npmjs.org --no-audit --no-fund --save-exact n8n@2.50.12
+          test "$("$RUNNER_TEMP/n8n-install/node_modules/.bin/n8n" --version)" = "2.50.12"
+      - name: Execute actual n8n workflow in loopback-only network
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          EXAMPLE="$GITHUB_WORKSPACE/examples/n8n-governed-workflow"
+          PY="$(command -v python)"
+          NODE_BIN="$(dirname "$(command -v node)")"
+          mkdir -p "$RUNNER_TEMP/n8n-test-home"
+          sudo unshare --net -- bash -c '
+            set -Eeuo pipefail
+            ip link set lo up
+            exec runuser -u "$1" -- env -i HOME="$2" PATH="$3" \
+              PYTHONDONTWRITEBYTECODE=1 "$4" -B "$5/certify.py"
+          ' _ "$(id -un)" "$RUNNER_TEMP/n8n-test-home" "$RUNNER_TEMP/n8n-install/node_modules/.bin:$RUNNER_TEMP/sdk-cli-bin:$NODE_BIN:/usr/bin:/bin" "$PY" "$EXAMPLE" | tee "$RUNNER_TEMP/n8n-certification.log"
+          grep -Fxq 'N8N_DENY_NO_EXECUTION=PASS' "$RUNNER_TEMP/n8n-certification.log"
+          grep -Fxq 'N8N_ALLOW_NO_REQUEST=PASS' "$RUNNER_TEMP/n8n-certification.log"
+          grep -Fxq 'N8N_BOUNDED_LOCAL_CLI_EXECUTION=PASS' "$RUNNER_TEMP/n8n-certification.log"
+          grep -Fxq 'N8N_LOCAL_HTTP_ONLY=PASS' "$RUNNER_TEMP/n8n-certification.log"
+          grep -Fxq 'N8N_EXTERNAL_PROVIDER_EXECUTION=NO' "$RUNNER_TEMP/n8n-certification.log"
+          grep -Fxq 'N8N_CERTIFICATION=PASS' "$RUNNER_TEMP/n8n-certification.log"
   dependency-resolution:
     runs-on: ubuntu-latest
     timeout-minutes: 15
