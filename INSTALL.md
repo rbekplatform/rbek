@@ -68,6 +68,11 @@ The older bootstrap and existing registry images are not certified against
 this CLI. See the [local Docker candidate](docs/CONTAINER.md) for a separate
 build and offline validation path; no registry publication is implied.
 
+## Browser development
+
+See [GitHub Codespaces and Dev Containers](docs/CODESPACES.md) for the
+candidate browser-oriented development environment and its validation scope.
+
 ## Developer access
 
 RBEK Developer does not require a paid commercial entitlement.

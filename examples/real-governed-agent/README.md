@@ -31,18 +31,10 @@ No OpenAI key is required. No external network action is performed by the demo.
 
 ## Browser-only — GitHub Codespaces
 
-Open the repository in Codespaces:
-
-https://codespaces.new/rbekplatform/rbek?quickstart=1
-
-The environment installs RBEK and prepares the demo automatically.
-
-Run:
-
-```bash
-cd examples/real-governed-agent
-./demo.sh
-```
+For the CLI 0.2.2 candidate, use the [Codespaces guide](../../docs/CODESPACES.md)
+and the Refund Governance reference as the initial proof. This historical
+Real Governed Agent example still expects CLI 0.2.0 and is not certified
+against the current CLI. Its reconciliation is a separate step.
 
 ## Live AI + Internet proof
 

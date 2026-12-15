@@ -60,3 +60,17 @@ RUN --network=none --mount=type=bind,from=release,source=/release,target=/releas
 
 ENTRYPOINT ["rbek-cli"]
 CMD ["--version"]
+
+# Editor tooling is separate from the minimal runtime image.
+FROM runtime AS developer
+USER root
+RUN set -eux; \
+    apt-get update; \
+    apt-get install -y --no-install-recommends git openssh-client procps; \
+    rm -rf /var/lib/apt/lists/*
+USER rbek
+ENTRYPOINT []
+CMD ["/bin/bash"]
+
+# Keep the normal Docker build on the previously certified runtime target.
+FROM runtime AS cli
