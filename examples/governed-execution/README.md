@@ -21,11 +21,10 @@ application / agent
             evidence
 ```
 
-Install RBEK first:
-
-```bash
-curl -fsSL https://releases.rbekplatform.com/cli/stable/install.sh | bash
-```
+Install CLI 0.2.2 with the versioned instructions in
+[INSTALL.md](../../INSTALL.md). For the actual bounded local reference see
+[Refund Governance](../refund-governance/README.md). This page is conceptual,
+not a live external provider example.
 
 Then verify:
 
@@ -36,5 +35,5 @@ rbek-cli --version
 Current stable:
 
 ```text
-RBEK 0.2.0
+RBEK 0.2.2
 ```

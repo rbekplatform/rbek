@@ -8,12 +8,17 @@
   "github_mutation": false,
   "milestone": "RBEK-GITHUB-003A.3",
   "network_execution_during_packaging": false,
-  "next_action": "RBEK-GITHUB-003B_REAL_GOVERNED_AGENT_DEMO_PUBLICATION",
+  "next_action": "RBEK-GITHUB-G07-E_OFFLINE_CANDIDATE_VALIDATION",
   "package_role": "PUBLIC_REAL_GOVERNED_AGENT_DEMO",
   "private_commercial_authority_publication": false,
   "program": "RBEK-GITHUB-003",
   "provider_execution_during_packaging": false,
-  "public_stable_version": "0.2.0",
+  "public_stable_version": "0.2.2",
   "rbek_document_references": "NONE",
-  "schema": "rbek.github.real-governed-agent-demo.v1"
+  "schema": "rbek.github.real-governed-agent-demo.v1",
+  "offline_model_invocation": false,
+  "offline_provider_execution": false,
+  "offline_scope": "PLAN_DRY_RUN_GATE",
+  "live_validation": "NOT_TESTED_WITH_CLI_0.2.2",
+  "agent_sdk_version": "0.21.1"
 }

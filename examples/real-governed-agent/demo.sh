@@ -16,7 +16,7 @@ Usage:
 
 Offline mode:
   - no API key
-  - no network
+  - no external network requests; preinstalled CLI required
   - real RBEK policy enforcement
   - real RBEK evidence
   - deterministic summary
@@ -24,7 +24,7 @@ Offline mode:
 Live mode:
   - requires OPENAI_API_KEY
   - performs real model inference
-  - performs real governed external execution
+  - intended external execution path, not certified by offline CI
 HELP
         return 0
     fi
@@ -50,7 +50,7 @@ HELP
             return 21
         fi
 
-        if [ ! -x "$HERE/.venv/bin/python" ]; then
+        if [ ! -x "${RBEK_DEMO_VENV:-$HERE/.venv}/bin/python" ]; then
             echo "[setup] Preparing isolated Python environment..."
             "$HERE/setup.sh"
         fi
@@ -67,51 +67,29 @@ HELP
     fi
 
     local CLI="${RBEK_CLI:-rbek-cli}"
-    local PY="${RBEK_PYTHON:-python3}"
-
-    local WORK
-    WORK="$(mktemp -d "${TMPDIR:-/tmp}/rbek_zero_friction_XXXXXX")"
-
-    local PROJECT="$WORK/project"
-    local EVIDENCE="$PWD/evidence"
-
-    rm -rf "$EVIDENCE"
-    mkdir -p "$EVIDENCE" "$PROJECT/.rbek/providers"
-
-    echo "============================================================"
-    echo " RBEK — GOVERNED AGENT DEMO"
-    echo "============================================================"
-    echo
-
-    if ! command -v "$CLI" >/dev/null 2>&1; then
-        echo "[1/5] RBEK CLI .................................... INSTALLING"
-
-        command -v curl >/dev/null 2>&1 || {
-            echo "DEMO_STATUS=BLOCKED"
-            echo "REASON=CURL_NOT_AVAILABLE_FOR_RBEK_INSTALL"
-            return 20
-        }
-
-        curl -fsSL https://releases.rbekplatform.com/cli/stable/install.sh | bash
-        hash -r
-
-        command -v "$CLI" >/dev/null 2>&1 || {
-            echo "DEMO_STATUS=BLOCKED"
-            echo "REASON=RBEK_INSTALL_DID_NOT_PROVIDE_CLI"
-            return 21
-        }
-    fi
-
+    local PY="${RBEK_PYTHON:-python3.12}"
+    command -v "$CLI" >/dev/null 2>&1 || {
+        echo "REASON=RBEK_CLI_NOT_INSTALLED"
+        echo "Follow INSTALL.md for the exact CLI 0.2.2 release."
+        return 20
+    }
+    "$PY" -c 'import sys; assert sys.version_info[:2] == (3, 12)'
     local CLI_VERSION
     CLI_VERSION="$("$CLI" --version)"
-
-    if [ "$CLI_VERSION" != "RBEK 0.2.0" ]; then
-        echo "DEMO_STATUS=BLOCKED"
+    if [ "$CLI_VERSION" != "RBEK 0.2.2" ]; then
         echo "REASON=RBEK_CLI_VERSION_MISMATCH"
-        echo "EXPECTED=RBEK 0.2.0"
-        echo "ACTUAL=$CLI_VERSION"
         return 22
     fi
+    umask 077
+    local EVIDENCE="$PWD/evidence"
+    if ! mkdir -- "$EVIDENCE"; then
+        echo "REASON=EVIDENCE_DIRECTORY_ALREADY_EXISTS_OR_UNWRITABLE"
+        return 23
+    fi
+    WORK="$(mktemp -d "${TMPDIR:-/tmp}/rbek_zero_friction_XXXXXX")"
+    trap 'rm -rf -- "$WORK"' EXIT
+    local PROJECT="$WORK/project"
+    mkdir -p "$PROJECT/.rbek/providers"
 
     echo "[1/5] RBEK CLI .................................... OK"
 
@@ -226,56 +204,36 @@ JSON
     local DENY_RC=$?
     set -e
 
-    local DENY_PROVED="false"
-
-    "$PY" - "$WORK/deny-output.json" "$WORK/deny-plan.json" "$DENY_RC" <<'PY'
-from __future__ import annotations
-
+    "$PY" - "$WORK/deny-output.json" "$WORK/deny-plan.json" <<'PY'
 import json
 import pathlib
 import sys
 
-stdout = pathlib.Path(sys.argv[1])
-plan = pathlib.Path(sys.argv[2])
-rc = int(sys.argv[3])
-
-payload = {}
-if stdout.exists() and stdout.stat().st_size:
-    try:
-        payload = json.loads(stdout.read_text(encoding="utf-8"))
-    except Exception:
-        payload = {}
-
-status = str(payload.get("status", "")).upper()
-
-denied = (
-    rc != 0
-    or status in {"DENIED", "BLOCKED", "REJECTED", "FAIL"}
-)
-
-if plan.exists() and plan.stat().st_size:
-    try:
-        plan_payload = json.loads(plan.read_text(encoding="utf-8"))
-    except Exception:
-        plan_payload = {}
-    plan_status = str(plan_payload.get("status", "")).upper()
-    if plan_status in {"DENIED", "BLOCKED", "REJECTED", "FAIL"}:
-        denied = True
-
-if not denied:
+statuses = []
+for name in sys.argv[1:]:
+    path = pathlib.Path(name)
+    if path.is_file() and path.stat().st_size:
+        value = json.loads(path.read_text(encoding="utf-8"))
+        if not isinstance(value, dict):
+            raise SystemExit("DENY_NOT_OBJECT")
+        statuses.append(str(value.get("status", "")).upper())
+        print("DENY_OBSERVED_STATUS=" + str(value.get("status", "")))
+        print("DENY_OBSERVED_REASON=" + str(value.get("reason", value.get("reason_code", ""))))
+        print("DENY_OBSERVED_KEYS=" + ",".join(sorted(value)))
+if not set(statuses).intersection({"DENIED", "BLOCKED", "REJECTED"}):
     raise SystemExit("DENY_NOT_PROVED")
-
+if set(statuses).intersection({"READY", "AUTHORIZED", "ALLOWED"}):
+    raise SystemExit("DENY_CONTRADICTORY_STATUS")
 print("DENY_PROOF=PASS")
 PY
-
-    DENY_PROVED="true"
 
     if find "$WORK" -type f -name '*external-execution*.json' | grep -q .; then
         echo "DENIED_ACTION_EXECUTION_EVIDENCE=UNEXPECTED"
         return 31
     fi
 
-    cp -a "$WORK/deny-output.json" "$EVIDENCE/deny-decision.json" || true
+    cp -a "$WORK/deny-output.json" "$EVIDENCE/deny-decision.json"
+    if [ -f "$WORK/deny-plan.json" ]; then cp -a "$WORK/deny-plan.json" "$EVIDENCE/deny-plan.json"; fi
 
     echo "      RBEK DECISION: DENY"
     echo "      External execution performed: NO"
@@ -335,6 +293,7 @@ PY
     cp -a "$WORK/allow-plan.json" "$EVIDENCE/allow-plan.json"
     cp -a "$WORK/allow-dry-run.json" "$EVIDENCE/allow-dry-run.json"
     cp -a "$WORK/allow-gate.json" "$EVIDENCE/allow-gate.json"
+    cp -a "$WORK/allow-plan-output.json" "$WORK/allow-dry-output.json" "$WORK/allow-gate-output.json" "$EVIDENCE/"
 
     echo "      RBEK DECISION: ALLOW"
     echo "      Controlled dry-run: PASS"
@@ -358,6 +317,8 @@ payload = {
     "demo": "RBEK zero-friction offline governed execution",
     "mode": "offline",
     "model_inference": "simulated_not_required",
+    "runtime_version": "0.2.2",
+    "execution_performed": False,
     "network_execution_performed": False,
     "unauthorized_action": {
         "decision": "DENY",
@@ -367,6 +328,7 @@ payload = {
         "decision": "ALLOW",
         "dry_run": "PASS",
         "gate": "AUTHORIZED",
+        "execution_performed": False,
         "network_execution_performed": False,
     },
     "rbek_policy_enforcement": "REAL",
@@ -389,7 +351,7 @@ PY
     echo " Authorized action .............. ALLOWED"
     echo " Governed dry-run ............... PASS"
     echo " Gate authorization ............. AUTHORIZED"
-    echo " Network used ................... NO"
+    echo " External action executed ....... NO"
     echo " RBEK policy enforcement ........ REAL"
     echo " RBEK evidence .................. REAL"
     echo
@@ -401,7 +363,7 @@ PY
     echo " RBEK decided whether it was allowed."
     echo " The denied action did not execute."
     echo " The allowed action passed the governed path."
-    echo " Evidence proves what happened."
+    echo " Saved CLI outputs document the plan, dry-run and gate."
     echo
     echo " Evidence directory:"
     echo " $EVIDENCE/"

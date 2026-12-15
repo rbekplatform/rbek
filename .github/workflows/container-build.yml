@@ -5,11 +5,15 @@ on:
     paths:
       - "Dockerfile"
       - ".dockerignore"
+      - "docs/CONTAINER.md"
+      - "examples/refund-governance/run.py"
       - ".github/workflows/container-build.yml"
   pull_request:
     paths:
       - "Dockerfile"
       - ".dockerignore"
+      - "docs/CONTAINER.md"
+      - "examples/refund-governance/run.py"
       - ".github/workflows/container-build.yml"
   workflow_dispatch:
 
@@ -18,85 +22,90 @@ permissions:
 
 jobs:
   build-and-run:
-    name: Build and Run RBEK Container
+    name: Build and verify local RBEK candidate
     runs-on: ubuntu-latest
-    timeout-minutes: 15
-
+    timeout-minutes: 20
+    env:
+      IMAGE: rbek-ci:0.2.2
+      DOCKER_BUILDKIT: "1"
     steps:
-      - name: Checkout
-        uses: actions/checkout@v6
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
 
-      - name: Build official RBEK runtime image
+      - name: Build Linux amd64 candidate without publication
         shell: bash
         run: |
           set -Eeuo pipefail
+          docker build --pull --platform linux/amd64 --tag "$IMAGE" .
+          docker image inspect "$IMAGE" --format 'IMAGE_ID={{.Id}} ARCH={{.Architecture}} SIZE={{.Size}}'
+          test "$(docker image inspect "$IMAGE" --format '{{.Os}}/{{.Architecture}}')" = linux/amd64
+          echo "CONTAINER_BUILD=PASS"
 
-          docker build \
-            --pull \
-            --tag rbek-ci:0.2.0 \
-            .
-
-      - name: Verify container runtime identity
+      - name: Verify runtime identity, labels and default command
         shell: bash
         run: |
           set -Eeuo pipefail
-
-          VERSION="$(
-            docker run \
-              --rm \
-              rbek-ci:0.2.0 \
-              --version
-          )"
-
-          echo "CONTAINER_RUNTIME_VERSION=$VERSION"
-
-          test "$VERSION" = "RBEK 0.2.0"
-
+          opts=(--rm --network none --cap-drop ALL --security-opt no-new-privileges)
+          test "$(docker run "${opts[@]}" "$IMAGE" --version)" = "RBEK 0.2.2"
+          test "$(docker run "${opts[@]}" "$IMAGE")" = "RBEK 0.2.2"
+          test "$(docker image inspect "$IMAGE" --format '{{ index .Config.Labels "org.opencontainers.image.version" }}')" = "0.2.2"
+          test "$(docker image inspect "$IMAGE" --format '{{ index .Config.Labels "org.opencontainers.image.source" }}')" = "https://github.com/rbekplatform/rbek"
+          test "$(docker image inspect "$IMAGE" --format '{{.Config.User}}')" = "10001:10001"
+          test "$(docker run "${opts[@]}" --entrypoint id "$IMAGE" -u)" = "10001"
           echo "CONTAINER_RUNTIME_IDENTITY=PASS"
-
-      - name: Verify OCI labels
-        shell: bash
-        run: |
-          set -Eeuo pipefail
-
-          VERSION_LABEL="$(
-            docker image inspect \
-              rbek-ci:0.2.0 \
-              --format '{{ index .Config.Labels "org.opencontainers.image.version" }}'
-          )"
-
-          SOURCE_LABEL="$(
-            docker image inspect \
-              rbek-ci:0.2.0 \
-              --format '{{ index .Config.Labels "org.opencontainers.image.source" }}'
-          )"
-
-          test "$VERSION_LABEL" = "0.2.0"
-          test "$SOURCE_LABEL" = "https://github.com/rbekplatform/rbek"
-
-          echo "OCI_LABELS=PASS"
-
-      - name: Verify default command
-        shell: bash
-        run: |
-          set -Eeuo pipefail
-
-          DEFAULT_OUTPUT="$(
-            docker run \
-              --rm \
-              rbek-ci:0.2.0
-          )"
-
-          echo "CONTAINER_DEFAULT_OUTPUT=$DEFAULT_OUTPUT"
-
-          test "$DEFAULT_OUTPUT" = "RBEK 0.2.0"
-
           echo "CONTAINER_DEFAULT_COMMAND=PASS"
+          echo "CONTAINER_OCI_LABELS=PASS"
+          echo "CONTAINER_NON_ROOT=PASS"
 
-      - name: Verify no publication in build CI
+      - name: Verify installed legal manifest and absence of release mount
         shell: bash
         run: |
           set -Eeuo pipefail
+          docker run --rm --network none --cap-drop ALL --security-opt no-new-privileges \
+            --entrypoint bash "$IMAGE" -c '
+              set -Eeuo pipefail
+              test ! -e /release
+              cd /home/rbek/.local/share/rbek-cli/0.2.2/legal
+              sha256sum --strict -c SHA256SUMS --quiet
+              test -f THIRD_PARTY_NOTICES.txt
+            '
+          echo "CONTAINER_LEGAL_MANIFEST=PASS"
 
-          echo "GHCR_PUSH_EXECUTED=FALSE"
+      - name: Verify real bounded local execution without network
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          docker run --rm -i --network none --cap-drop ALL --security-opt no-new-privileges \
+            --entrypoint python3.12 "$IMAGE" - --execute --cli rbek-cli \
+            < examples/refund-governance/run.py | tee "$RUNNER_TEMP/rbek-container-proof.log"
+          python3 - "$RUNNER_TEMP/rbek-container-proof.log" <<'PY'
+          import pathlib
+          import sys
+
+          text = pathlib.Path(sys.argv[1]).read_text()
+          cases = {}
+          import re
+          for m in re.finditer(r"(?m)^CASE ([123]) — [^\n]+\n", text):
+              end = text.find("\nCASE ", m.end())
+              cases[int(m.group(1))] = text[m.end():] if end < 0 else text[m.end():end]
+          assert set(cases) == {1, 2, 3}
+          for n in (1, 3):
+              assert "decision: DENY\n" in cases[n]
+              assert "executed: NO\n" in cases[n]
+          assert "decision: ALLOW\n" in cases[2]
+          assert "executed: YES\n" in cases[2]
+          assert "reason: RBEK_GOVERNED_LOCAL_EXECUTION_COMPLETE\n" in cases[2]
+          for k in ("execution_performed", "provider_execution_performed",
+                    "workflow_execution_performed", "receipt_valid",
+                    "certification_valid", "allowlist_valid"):
+              assert f"{k}: True\n" in cases[2], k
+          for k in ("network_execution_performed", "database_execution_performed",
+                    "external_api_execution_performed"):
+              assert f"{k}: False\n" in cases[2], k
+          print("CONTAINER_REFUND_DENIAL=PASS")
+          print("CONTAINER_BOUNDED_LOCAL_EXECUTION=PASS")
+          print("CONTAINER_REPORTED_ZERO_EXTERNAL_EFFECT=PASS")
+          PY
           echo "CONTAINER_BUILD_VERIFICATION=PASS"
+          echo "GHCR_PUSH_EXECUTED=FALSE"

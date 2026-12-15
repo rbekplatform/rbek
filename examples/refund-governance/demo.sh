@@ -3,69 +3,38 @@ set -Eeuo pipefail
 
 main() {
     local CLI="${RBEK_CLI:-rbek-cli}"
-    local PY="${RBEK_PYTHON:-python3}"
+    local PY="${RBEK_PYTHON:-python3.12}"
     local EXPECTED_VERSION="${RBEK_EXPECTED_VERSION:-0.2.2}"
-    local RAW="https://raw.githubusercontent.com/rbekplatform/rbek/main/examples/refund-governance/run.py"
-    WORK=""
-    local RUNNER=""
-    local SOURCE="${BASH_SOURCE[0]:-}"
-
-    WORK="$(mktemp -d "${TMPDIR:-/tmp}/rbek_refund_demo_XXXXXX")"
-    trap 'rm -rf "$WORK"' EXIT
-
-    if [ -n "$SOURCE" ] && [ -f "$SOURCE" ]; then
-        local HERE
-        HERE="$(cd "$(dirname "$SOURCE")" && pwd)"
-        if [ -f "$HERE/run.py" ]; then
-            RUNNER="$HERE/run.py"
-        fi
+    if [ "$EXPECTED_VERSION" != "0.2.2" ]; then
+        echo "REASON=EXPLICIT_VERSION_INSTALLATION_REQUIRED"
+        return 21
     fi
-
-    if [ -z "$RUNNER" ] && [ -f "$PWD/examples/refund-governance/run.py" ]; then
-        RUNNER="$PWD/examples/refund-governance/run.py"
-    fi
-
     command -v "$PY" >/dev/null 2>&1 || {
-        echo "DEMO_STATUS=BLOCKED"
         echo "REASON=PYTHON3_NOT_AVAILABLE"
         return 20
     }
-
-    if ! command -v "$CLI" >/dev/null 2>&1; then
-        if [ "$EXPECTED_VERSION" != "0.2.2" ]; then
-            echo "DEMO_STATUS=BLOCKED"
-            echo "REASON=EXPLICIT_VERSION_INSTALLATION_REQUIRED"
-            return 21
-        fi
-        command -v curl >/dev/null 2>&1 || {
-            echo "DEMO_STATUS=BLOCKED"
-            echo "REASON=CURL_NOT_AVAILABLE"
-            return 21
-        }
-        curl -fsSL https://releases.rbekplatform.com/cli/stable/install.sh | bash
-        hash -r
-    fi
-
+    "$PY" -c 'import sys; assert sys.version_info[:2] == (3, 12)'
     command -v "$CLI" >/dev/null 2>&1 || {
-        echo "DEMO_STATUS=BLOCKED"
         echo "REASON=RBEK_CLI_NOT_AVAILABLE"
+        echo "Install the exact release using INSTALL.md."
         return 22
     }
-
     local VERSION
     VERSION="$("$CLI" --version)"
     if [ "$VERSION" != "RBEK $EXPECTED_VERSION" ]; then
-        echo "DEMO_STATUS=BLOCKED"
         echo "REASON=RBEK_CLI_VERSION_MISMATCH"
         echo "ACTUAL=$VERSION"
         return 23
     fi
-
-    if [ -z "$RUNNER" ]; then
-        command -v curl >/dev/null 2>&1 || return 24
-        RUNNER="$WORK/run.py"
-        curl -fsSL "$RAW" -o "$RUNNER"
+    local HERE
+    HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+    local RUNNER="$HERE/run.py"
+    if [ ! -f "$RUNNER" ]; then
+        echo "REASON=LOCAL_REFERENCE_REQUIRED"
+        return 24
     fi
+    WORK="$(mktemp -d "${TMPDIR:-/tmp}/rbek_refund_demo_XXXXXX")"
+    trap 'rm -rf -- "$WORK"' EXIT
 
     local POLICY_OUT="$WORK/policy.out"
     local EXEC_OUT="$WORK/execute.out"

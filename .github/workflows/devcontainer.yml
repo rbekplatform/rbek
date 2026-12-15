@@ -1,0 +1,100 @@
+name: Dev Container Verification
+
+on:
+  push:
+    paths:
+      - ".devcontainer/**"
+      - "Dockerfile"
+      - ".dockerignore"
+      - "docs/CODESPACES.md"
+      - "examples/refund-governance/**"
+      - ".github/workflows/devcontainer.yml"
+  pull_request:
+    paths:
+      - ".devcontainer/**"
+      - "Dockerfile"
+      - ".dockerignore"
+      - "docs/CODESPACES.md"
+      - "examples/refund-governance/**"
+      - ".github/workflows/devcontainer.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+          package-manager-cache: false
+      - name: Install exact Dev Containers CLI
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          mkdir -p "$RUNNER_TEMP/devcontainer-cli"
+          npm install --prefix "$RUNNER_TEMP/devcontainer-cli" --registry https://registry.npmjs.org --no-audit --no-fund --save-exact @devcontainers/cli@0.90.0
+          DC="$RUNNER_TEMP/devcontainer-cli/node_modules/.bin/devcontainer"
+          test "$("$DC" --version)" = "0.90.0"
+          printf '%s\n' "$(dirname "$DC")" >> "$GITHUB_PATH"
+          bash -n .devcontainer/verify.sh
+
+      - name: Start exact checked-in Dev Container and run lifecycle
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          devcontainer up --workspace-folder "$GITHUB_WORKSPACE" \
+            >"$RUNNER_TEMP/devcontainer-up.json" 2>"$RUNNER_TEMP/devcontainer-up.log" || {
+              cat "$RUNNER_TEMP/devcontainer-up.log"
+              exit 1
+            }
+          cat "$RUNNER_TEMP/devcontainer-up.log"
+          python3 - "$RUNNER_TEMP/devcontainer-up.json" <<'PY'
+          import json, pathlib, re, sys
+          result = json.loads(pathlib.Path(sys.argv[1]).read_text())
+          assert result["outcome"] == "success", result
+          assert re.fullmatch(r"[a-f0-9]{64}", result["containerId"])
+          with open(__import__("os").environ["GITHUB_ENV"], "a") as out:
+              print("RBEK_DEVCONTAINER_ID=" + result["containerId"], file=out)
+          print("DEVCONTAINER_UP=PASS")
+          PY
+          grep -Fq 'DEVCONTAINER_READINESS=PASS' "$RUNNER_TEMP/devcontainer-up.log"
+
+      - name: Verify workspace and explicit offline demonstration
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          # Detach network only on this disposable CI container, not in the
+          # published Codespaces configuration (the editor needs networking).
+          mapfile -t networks < <(docker inspect "$RBEK_DEVCONTAINER_ID" --format '{{range $k,$v := .NetworkSettings.Networks}}{{println $k}}{{end}}')
+          for network in "${networks[@]}"; do
+            test -z "$network" || docker network disconnect "$network" "$RBEK_DEVCONTAINER_ID"
+          done
+          dc() { devcontainer exec --workspace-folder "$GITHUB_WORKSPACE" "$@"; }
+          dc python3.12 -c 'import socket; assert {name for _, name in socket.if_nameindex()} == {"lo"}'
+          dc bash .devcontainer/verify.sh | tee "$RUNNER_TEMP/devcontainer-ready.log"
+          grep -Fq 'DEVCONTAINER_READINESS=PASS' "$RUNNER_TEMP/devcontainer-ready.log"
+          dc bash -c 'set -Eeuo pipefail; f=$(mktemp .rbek-devcontainer-test.XXXXXX); trap "rm -f -- \"$f\"" EXIT; printf "%s\n" test > "$f"; test "$(cat "$f")" = test'
+          echo "DEVCONTAINER_WORKSPACE_WRITE=PASS"
+          dc bash examples/refund-governance/demo.sh | tee "$RUNNER_TEMP/devcontainer-demo.log"
+          grep -Fxq 'POLICY_ONLY_PROOF=PASS' "$RUNNER_TEMP/devcontainer-demo.log"
+          grep -Fxq 'GOVERNED_EXECUTION_PROOF=PASS' "$RUNNER_TEMP/devcontainer-demo.log"
+          grep -Fxq 'POSITIVE_EXECUTION_TRUTH=PASS' "$RUNNER_TEMP/devcontainer-demo.log"
+          grep -Fxq 'ZERO_EXTERNAL_EFFECT_TRUTH=PASS' "$RUNNER_TEMP/devcontainer-demo.log"
+          grep -Fxq 'RBEK_REFUND_GOVERNANCE_DEMO=PASS' "$RUNNER_TEMP/devcontainer-demo.log"
+          echo "DEVCONTAINER_OFFLINE_DEMO=PASS"
+          echo "DEVCONTAINER_CERTIFICATION=PASS"
+
+      - name: Remove disposable CI container
+        if: always()
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          docker ps -aq --filter "label=devcontainer.local_folder=$GITHUB_WORKSPACE" | while read -r id; do
+            test -z "$id" || docker rm -f "$id"
+          done

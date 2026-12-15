@@ -14,8 +14,13 @@ main() {
         echo "REASON=RBEK_CLI_NOT_INSTALLED"
         echo
         echo "Install RBEK first:"
-        echo "curl -fsSL https://releases.rbekplatform.com/cli/stable/install.sh | bash"
+        echo "Follow INSTALL.md for the exact CLI 0.2.2 release."
         return 20
+    fi
+
+    if [ "$(rbek-cli --version)" != "RBEK 0.2.2" ]; then
+        echo "REASON=RBEK_CLI_VERSION_MISMATCH"
+        return 23
     fi
 
     if [ ! -x "$PY" ]; then

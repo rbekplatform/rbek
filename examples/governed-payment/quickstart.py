@@ -6,7 +6,7 @@ from rbek import GovernedAction, Policy
 
 
 policy = Policy.allow_if(
-    'amount <= 1000 and currency == "EUR" '
+    'amount > 0 and amount <= 1000 and currency == "EUR" '
     'and recipient_trusted == True'
 )
 

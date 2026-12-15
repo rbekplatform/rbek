@@ -1,0 +1,154 @@
+name: Public Quickstart Verification
+on:
+  push:
+    paths:
+      - "README.md"
+      - "QUICKSTART.md"
+      - "INSTALL.md"
+      - "public-repository-manifest.json"
+      - "examples/5-minute-quickstart/**"
+      - "examples/refund-governance/**"
+      - "examples/governed-payment/**"
+      - "examples/governed-execution/**"
+      - ".github/workflows/quickstart.yml"
+  pull_request:
+    paths:
+      - "README.md"
+      - "QUICKSTART.md"
+      - "INSTALL.md"
+      - "public-repository-manifest.json"
+      - "examples/5-minute-quickstart/**"
+      - "examples/refund-governance/**"
+      - "examples/governed-payment/**"
+      - "examples/governed-execution/**"
+      - ".github/workflows/quickstart.yml"
+permissions:
+  contents: read
+jobs:
+  quickstart:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Static checks and manifest inventory
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          bash -n examples/5-minute-quickstart/run.sh
+          bash -n examples/refund-governance/demo.sh
+          python -m py_compile examples/refund-governance/run.py examples/refund-governance/test_refund_governance.py examples/governed-payment/quickstart.py
+          python - <<'PY'
+          import json, pathlib, subprocess
+          m = json.loads(pathlib.Path("public-repository-manifest.json").read_text())
+          tracked = subprocess.check_output(["git", "ls-files", "-z"]).decode().split("\0")
+          assert m["files"] == sorted(p for p in tracked if p)
+          assert m["public_stable_version"] == "0.2.2"
+          assert m["license_status"] == "UNDECIDED"
+          assert m["core_source_publication"] is False
+          print("QUICKSTART_MANIFEST_INVENTORY=PASS")
+          PY
+      - name: Policy-only path before CLI installation
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          PY="$(command -v python)"
+          mkdir -p "$RUNNER_TEMP/quickstart-home"
+          offline() {
+            sudo unshare --net -- runuser -u "$(id -un)" -- env -i \
+              HOME="$RUNNER_TEMP/quickstart-home" PATH=/usr/bin:/bin \
+              RBEK_PYTHON="$PY" PYTHONDONTWRITEBYTECODE=1 "$@"
+          }
+          offline bash -c '! command -v rbek-cli'
+          offline "$PY" -c 'import os,socket; assert "OPENAI_API_KEY" not in os.environ; assert {n for _,n in socket.if_nameindex()} == {"lo"}'
+          offline "$PY" -m unittest -q examples/refund-governance/test_refund_governance.py
+          offline bash examples/5-minute-quickstart/run.sh | tee "$RUNNER_TEMP/quickstart-policy.log"
+          test "$(grep -c '^decision: DENY$' "$RUNNER_TEMP/quickstart-policy.log")" = 2
+          test "$(grep -c '^decision: ALLOW$' "$RUNNER_TEMP/quickstart-policy.log")" = 1
+          test "$(grep -c '^executed: NO$' "$RUNNER_TEMP/quickstart-policy.log")" = 3
+          grep -Fxq 'RBEK_QUICKSTART_POLICY_ONLY=PASS' "$RUNNER_TEMP/quickstart-policy.log"
+          offline bash examples/5-minute-quickstart/run.sh --help
+          if offline bash examples/5-minute-quickstart/run.sh ./legacy-project; then exit 1; fi
+          test ! -e ./legacy-project
+          if offline env RBEK_CLI=/nonexistent/rbek-cli bash examples/5-minute-quickstart/run.sh --execute >"$RUNNER_TEMP/quickstart-missing.log" 2>&1; then exit 1; fi
+          grep -Fxq 'REASON=RBEK_CLI_NOT_AVAILABLE' "$RUNNER_TEMP/quickstart-missing.log"
+          echo "QUICKSTART_NO_RUNTIME_AND_NEGATIVE_ARGS=PASS"
+      - name: Fetch and verify exact CLI and SDK artifacts
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          ROOT="$RUNNER_TEMP/quickstart-release"
+          DIR="$ROOT/stable/versions/0.2.2"
+          BASE="https://releases.rbekplatform.com/cli/stable/versions/0.2.2"
+          mkdir -p "$DIR" "$RUNNER_TEMP/quickstart-wheel"
+          for file in install.sh rbek-cli-0.2.2.tar.gz rbek-cli-0.2.2.tar.gz.sha256; do
+            curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --max-time 90 "$BASE/$file" -o "$DIR/$file"
+          done
+          (
+            cd "$DIR"
+            printf '%s  %s\n' \
+              99b6e9fb4a6032ed8e280690eae13948ded10c97957ee91221f23af9d4746b92 install.sh \
+              29ac5919b796bd06639aa9b3e8ef777806ae5c580a06f3043f253c26f0c8786a rbek-cli-0.2.2.tar.gz | sha256sum -c -
+            test "$(cat rbek-cli-0.2.2.tar.gz.sha256)" = "29ac5919b796bd06639aa9b3e8ef777806ae5c580a06f3043f253c26f0c8786a  rbek-cli-0.2.2.tar.gz"
+            bash -n install.sh
+          )
+          python -m pip --isolated download --disable-pip-version-check --index-url https://pypi.org/simple --no-deps --only-binary=:all: --dest "$RUNNER_TEMP/quickstart-wheel" -r examples/governed-payment/requirements.txt
+          (
+            cd "$RUNNER_TEMP/quickstart-wheel"
+            printf '%s  %s\n' ba67531d1093cf33a6b171dc06f7ecc7302ebdf9560faa6fb6cf08591f665741 rbek-0.3.0a3-py3-none-any.whl | sha256sum -c -
+          )
+          echo "QUICKSTART_PINNED_ARTIFACTS=PASS"
+      - name: Install offline and execute local reference
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          PY="$(command -v python)"
+          ROOT="$RUNNER_TEMP/quickstart-release"
+          BIN="$RUNNER_TEMP/quickstart-bin"
+          PREFIX="$RUNNER_TEMP/quickstart-install"
+          VENV="$RUNNER_TEMP/quickstart-sdk"
+          offline() {
+            sudo unshare --net -- runuser -u "$(id -un)" -- env -i \
+              HOME="$RUNNER_TEMP/quickstart-home" PATH="$BIN:/usr/bin:/bin" \
+              RBEK_PYTHON="$PY" PYTHONDONTWRITEBYTECODE=1 "$@"
+          }
+          offline env RBEK_VERSION=0.2.2 RBEK_CHANNEL=stable RBEK_RELEASE_BASE="$ROOT" \
+            RBEK_INSTALL_PREFIX="$PREFIX" RBEK_BIN_DIR="$BIN" bash "$ROOT/stable/versions/0.2.2/install.sh"
+          test "$(offline rbek-cli --version)" = "RBEK 0.2.2"
+          (
+            cd "$PREFIX/0.2.2/legal"
+            sha256sum --strict -c SHA256SUMS --quiet
+            test -f THIRD_PARTY_NOTICES.txt
+          )
+          offline bash examples/5-minute-quickstart/run.sh --execute | tee "$RUNNER_TEMP/quickstart-execute.log"
+          for marker in POLICY_ONLY_PROOF GOVERNED_EXECUTION_PROOF POSITIVE_EXECUTION_TRUTH ZERO_EXTERNAL_EFFECT_TRUTH RBEK_REFUND_GOVERNANCE_DEMO RBEK_QUICKSTART_LOCAL; do
+            grep -Fxq "$marker=PASS" "$RUNNER_TEMP/quickstart-execute.log"
+          done
+          printf '%s\n' '#!/bin/sh' 'printf "%s\n" "RBEK 0.2.0"' >"$RUNNER_TEMP/quickstart-wrong-cli"
+          chmod 700 "$RUNNER_TEMP/quickstart-wrong-cli"
+          if offline env RBEK_CLI="$RUNNER_TEMP/quickstart-wrong-cli" bash examples/5-minute-quickstart/run.sh --execute >"$RUNNER_TEMP/quickstart-wrong.log" 2>&1; then exit 1; fi
+          grep -Fxq 'REASON=RBEK_CLI_VERSION_MISMATCH' "$RUNNER_TEMP/quickstart-wrong.log"
+          echo "QUICKSTART_LOCAL_INSTALL_AND_EXECUTION=PASS"
+          offline "$PY" -m venv "$VENV"
+          offline "$VENV/bin/python" -m pip --isolated install --no-index --no-deps --disable-pip-version-check "$RUNNER_TEMP/quickstart-wheel/rbek-0.3.0a3-py3-none-any.whl"
+          offline "$VENV/bin/python" -m pip check
+          offline "$VENV/bin/python" -c 'import importlib.metadata; assert importlib.metadata.version("rbek") == "0.3.0a3"'
+          payment() {
+            expected="$1"
+            shift
+            result="$(offline "$VENV/bin/python" examples/governed-payment/quickstart.py "$@")"
+            printf '%s\n' "$result"
+            test "$result" = "$(printf 'status: %s\nexecuted: False' "$expected")"
+          }
+          payment DENIED
+          payment ALLOWED --amount 500
+          payment DENIED --amount 0
+          payment DENIED --amount -1
+          payment DENIED --amount 500 --currency USD
+          payment DENIED --amount 500 --no-recipient-trusted
+          echo "QUICKSTART_SDK_PAYMENT_6_CASES=PASS"
+          echo "QUICKSTART_CERTIFICATION=PASS"

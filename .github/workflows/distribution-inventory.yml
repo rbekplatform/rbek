@@ -1,0 +1,72 @@
+name: Public Distribution Inventory
+on:
+  push:
+    paths:
+      - "INSTALL.md"
+      - "docs/DISTRIBUTIONS.md"
+      - "tests/distribution/inventory.py"
+      - ".github/workflows/distribution-inventory.yml"
+      - ".github/workflows/release.yml"
+      - ".github/workflows/container-release.yml"
+  pull_request:
+    paths:
+      - "INSTALL.md"
+      - "docs/DISTRIBUTIONS.md"
+      - "tests/distribution/inventory.py"
+      - ".github/workflows/distribution-inventory.yml"
+      - ".github/workflows/release.yml"
+      - ".github/workflows/container-release.yml"
+permissions:
+  contents: read
+jobs:
+  inventory:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Verify retired publishers remain fail-closed
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          python -I -B - <<'PY'
+          from pathlib import Path
+
+          def expected(name, channel):
+              return (
+                  f"name: {name} (blocked)\n\n"
+                  "# Historical publisher retired for this ref. A new release requires a\n"
+                  "# separately authorized, version-specific publication workflow.\n"
+                  "on:\n  workflow_dispatch:\n\n"
+                  "permissions: {}\n\n"
+                  "jobs:\n  blocked:\n    runs-on: ubuntu-latest\n"
+                  "    timeout-minutes: 2\n    steps:\n"
+                  "      - name: Reject historical publication\n"
+                  "        shell: bash\n        run: |\n"
+                  f'          echo "HISTORICAL_{channel}_PUBLICATION=BLOCKED"\n'
+                  '          echo "No package, image or tag was published by this workflow."\n'
+                  "          exit 1\n"
+              )
+
+          for path, name, channel in (
+              ("release.yml", "Publish RBEK to PyPI", "PYPI"),
+              ("container-release.yml", "Publish RBEK Container to GHCR", "GHCR"),
+          ):
+              actual = (Path(".github/workflows") / path).read_bytes()
+              if actual != expected(name, channel).encode("utf-8"):
+                  raise SystemExit(f"HISTORICAL_PUBLISHER_CONTRACT_MISMATCH={path}")
+              print(f"HISTORICAL_{channel}_PUBLISHER_GUARD=PASS")
+          PY
+      - name: Compile and inspect exact public artifacts
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          python -m py_compile tests/distribution/inventory.py
+          python -I -B tests/distribution/inventory.py | tee "$RUNNER_TEMP/distribution-inventory.log"
+          test "$(grep -c '^PYPI_ARTIFACT_PASS ' "$RUNNER_TEMP/distribution-inventory.log")" = 6
+          test "$(grep -c '^CLI_ARTIFACT_PASS ' "$RUNNER_TEMP/distribution-inventory.log")" = 2
+          grep -Fxq 'DISTRIBUTION_INVENTORY=PASS' "$RUNNER_TEMP/distribution-inventory.log"

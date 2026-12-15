@@ -1,11 +1,3 @@
-.git
-.github
-__pycache__
-*.pyc
-*.pyo
-*.egg-info
-build
-dist
-.venv
-.pytest_cache
-ci-evidence
+**
+!Dockerfile
+!.dockerignore

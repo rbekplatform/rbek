@@ -19,13 +19,24 @@ The example uses the published RBEK Python SDK:
 rbek==0.3.0a3
 ~~~
 
+Install the pinned Alpha SDK in a separate Python 3.12 virtual environment
+from this example directory:
+
+~~~bash
+python3.12 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+~~~
+
+Use that environment's Python for the commands below. The example has no
+execution binding; it is not a complete payment validation or settlement policy.
+
 ## Business policy
 
 The proposed payment must satisfy:
 
 ~~~python
 Policy.allow_if(
-    'amount <= 1000 and currency == "EUR" '
+    'amount > 0 and amount <= 1000 and currency == "EUR" '
     'and recipient_trusted == True'
 )
 ~~~
@@ -54,7 +65,7 @@ It never calls `payment.execute(...)`.
 Run:
 
 ~~~bash
-python quickstart.py
+.venv/bin/python quickstart.py
 ~~~
 
 The default proposal is:
@@ -81,7 +92,7 @@ It is not a TAMPERED_GATE.
 Run:
 
 ~~~bash
-python quickstart.py --amount 500
+.venv/bin/python quickstart.py --amount 500
 ~~~
 
 Expected result:
