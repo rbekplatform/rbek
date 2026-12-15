@@ -98,7 +98,8 @@ controlled execution:
 python3 examples/refund-governance/run.py
 ```
 
-To explicitly request the governed local execution path for the allowed case:
+For the supported local execution path, first install CLI 0.2.2 using
+[INSTALL.md](../../INSTALL.md). To explicitly request execution for the allowed case:
 
 ```bash
 python3 examples/refund-governance/run.py --execute
@@ -116,6 +117,8 @@ rbek-cli
 ```
 
 A temporary RBEK project is used and removed after the command completes.
+The checked-in `demo.sh` verifies the CLI version and both modes without
+installing software or downloading code. See [Quickstart](../../QUICKSTART.md).
 
 ## Governed execution path
 

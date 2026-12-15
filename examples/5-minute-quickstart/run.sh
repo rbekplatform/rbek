@@ -1,29 +1,29 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
-PROJECT_DIR="${1:-./rbek-demo}"
-
-if ! command -v rbek-cli >/dev/null 2>&1; then
-    echo "RBEK CLI is not installed."
-    echo "Install it with:"
-    echo "curl -fsSL https://releases.rbekplatform.com/cli/stable/install.sh | bash"
-    exit 1
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+PY="${RBEK_PYTHON:-python3.12}"
+if [ "$#" -gt 1 ]; then
+    echo "Usage: run.sh [--policy-only|--execute|--help]" >&2
+    exit 2
 fi
-
-echo "== RBEK version =="
-rbek-cli --version
-
-echo
-echo "== RBEK doctor =="
-rbek-cli doctor
-
-echo
-echo "== Initialize project =="
-rbek-cli init "$PROJECT_DIR"
-
-echo
-echo "== Run project =="
-rbek-cli run "$PROJECT_DIR"
-
-echo
-echo "RBEK 5-minute Developer quickstart completed."
+case "${1:---policy-only}" in
+    --help|-h)
+        echo "Usage: run.sh [--policy-only|--execute]"
+        echo "Default: policy evaluation only; --execute: bounded local CLI action."
+        ;;
+    --policy-only)
+        "$PY" -c 'import sys; assert sys.version_info[:2] == (3, 12)'
+        "$PY" "$HERE/../refund-governance/run.py"
+        echo "RBEK_QUICKSTART_POLICY_ONLY=PASS"
+        ;;
+    --execute)
+        "$PY" -c 'import sys; assert sys.version_info[:2] == (3, 12)'
+        RBEK_PYTHON="$PY" bash "$HERE/../refund-governance/demo.sh"
+        echo "RBEK_QUICKSTART_LOCAL=PASS"
+        ;;
+    *)
+        echo "Usage: run.sh [--policy-only|--execute|--help]" >&2
+        exit 2
+        ;;
+esac
