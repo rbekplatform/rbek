@@ -216,6 +216,10 @@ jobs:
         with:
           persist-credentials: false
       - uses: actions/setup-python@v6
+        id: n8n-build-python
+        with:
+          python-version: "3.11"
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
       - uses: actions/setup-node@v4
@@ -247,11 +251,16 @@ jobs:
           test "$("$BIN_DIR/rbek-cli" --version)" = "RBEK 0.2.2"
       - name: Install pinned n8n test runtime
         shell: bash
+        env:
+          NODE_GYP_FORCE_PYTHON: ${{ steps.n8n-build-python.outputs.python-path }}
         run: |
           set -Eeuo pipefail
+          # Legacy node-gyp 8.x needs distutils; keep the RBEK runtime on 3.12.
+          "$NODE_GYP_FORCE_PYTHON" -c 'import sys; from distutils.version import StrictVersion; assert sys.version_info[:2] == (3, 11); print("N8N_BUILD_PYTHON=3.11")'
+          python -c 'import sys; assert sys.version_info[:2] == (3, 12); print("RBEK_RUNTIME_PYTHON=3.12")'
           mkdir -p "$RUNNER_TEMP/n8n-install"
           npm install --prefix "$RUNNER_TEMP/n8n-install" --registry https://registry.npmjs.org --no-audit --no-fund --save-exact n8n@2.50.12
-          test "$("$RUNNER_TEMP/n8n-install/node_modules/.bin/n8n" --version)" = "2.50.12"
+          # Check n8n identity only inside the isolated functional test.
       - name: Execute actual n8n workflow in loopback-only network
         shell: bash
         run: |
