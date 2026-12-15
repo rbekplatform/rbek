@@ -6,7 +6,7 @@ Independent execution governance for AI agents, autonomous workflows and softwar
 
 [![Refund Governance CI](https://github.com/rbekplatform/rbek/actions/workflows/refund-governance.yml/badge.svg)](https://github.com/rbekplatform/rbek/actions/workflows/refund-governance.yml)
 
-[Quickstart](QUICKSTART.md) · [Examples](examples/) · [Security](SECURITY.md) · [Website](https://rbekplatform.com)
+[Quickstart](QUICKSTART.md) · [Examples](examples/) · [Integrations](docs/INTEGRATIONS.md) · [Security](SECURITY.md) · [Website](https://rbekplatform.com)
 
 **Technical documentation:** [Architecture](docs/ARCHITECTURE.md) · [Trust model](docs/TRUST-MODEL.md) · [Execution evidence](docs/EXECUTION-EVIDENCE.md) · [Cryptographic agility](docs/CRYPTOGRAPHIC-AGILITY.md)
 
@@ -58,20 +58,34 @@ Use the supported environment and PATH setup in [INSTALL.md](INSTALL.md). The sc
 
 **Orchestrate with your framework. Authorize execution independently.**
 
-RBEK's integration strategy targets the following ecosystems. These are intended integration targets, not claims of currently certified adapters or official partnerships.
+Start with four locally validated reference integrations. Each demonstrates a
+policy rejection, an allowed proposal without execution, and an explicitly
+requested bounded local CLI action. No model or external provider is called
+during the offline tests.
 
-| Ecosystem | Intended integration pattern |
-| --- | --- |
-| [n8n](https://github.com/n8n-io/n8n) | Govern external actions requested by workflows |
-| [LangGraph](https://github.com/langchain-ai/langgraph) | Authorize tool calls from stateful agents |
-| [LangChain](https://github.com/langchain-ai/langchain) | Govern application and agent tool actions |
-| [OpenAI Agents SDK](https://github.com/openai/openai-agents-python) | Apply independent authorization to agent tool requests |
-| [CrewAI](https://github.com/crewAIInc/crewAI) | Govern actions proposed by multi-agent systems |
-| [Microsoft Agent Framework](https://github.com/microsoft/agent-framework) | Govern actions requested by enterprise agents |
-| [Model Context Protocol (MCP)](https://modelcontextprotocol.io/) | Govern eligible external tool requests through an integrated boundary |
-| Custom software | Integrate through supported execution interfaces |
+| Framework | Tested version | Reference |
+| --- | --- | --- |
+| [n8n](https://github.com/n8n-io/n8n) | 2.50.12 | [Importable workflow and local HTTP demo](examples/n8n-governed-workflow/README.md) |
+| [LangGraph](https://github.com/langchain-ai/langgraph) | 1.2.9 | [StateGraph and SDK local policy](examples/langgraph-governed-tool/README.md) |
+| [OpenAI Agents SDK](https://github.com/openai/openai-agents-python) | 0.21.1 | [Local FunctionTool invocation](examples/openai-agents-governed-tool/README.md) |
+| [CrewAI](https://github.com/crewAIInc/crewAI) | 1.15.5 | [BaseTool and local CLI proof](examples/crewai-governed-tool/README.md) |
 
-The aim is to preserve the developer's orchestration layer while placing integrated external actions behind an independent policy and execution boundary. RBEK does not control actions that bypass that boundary.
+[Compatibility matrix, tested scope and reproduction guide](docs/INTEGRATIONS.md) · [Integration CI](.github/workflows/sdk-contract.yml)
+
+These references are tested against CLI 0.2.2; the three Python framework
+examples use SDK 0.3.0a3 (Alpha). The n8n reference reuses the refund example's
+application policy and does not use the Python SDK. Offline validation does
+not certify live provider dispatch, autonomous model execution, commercial
+adapters or official partnerships.
+
+LangChain, Microsoft Agent Framework and Model Context Protocol (MCP) remain
+integration targets, without dedicated validated references in this release.
+Custom software can use the documented public CLI contract within its tested
+scope.
+
+The aim is to preserve the developer's orchestration layer while placing
+integrated external actions behind an independent policy and execution boundary.
+RBEK does not control actions that bypass that boundary.
 
 ## Technology
 
@@ -109,7 +123,7 @@ ML-DSA is standardized in [NIST FIPS 204](https://csrc.nist.gov/pubs/fips/204/fi
 | Python SDK and External Execution API | Integration and validation in progress |
 | Durable authority and recovery | Internal validation; integrated release pending |
 | Post-quantum and hybrid evidence profiles | Internal validation; integrated release pending |
-| Named framework integrations | Targeted; public compatibility not yet established |
+| Framework reference integrations | Four offline references validated; [tested versions and limits](docs/INTEGRATIONS.md) |
 
 RBEK is progressing toward its first integrated commercial release. Developer Portal, Flow Studio, SDK and API work is focused on making independent execution governance accessible to developers without coupling policy authority to the agent framework.
 
@@ -130,7 +144,7 @@ See the [complete quickstart](QUICKSTART.md). The official distribution host is 
 
 The [governed agent example](examples/real-governed-agent/README.md) provides a zero-key offline mode and an optional live model and weather API path. It currently expects CLI 0.2.0 and requires a compatibility update for Stable 0.2.2. The live path requires the caller's OpenAI API key and network access.
 
-The PyPI bootstrap, container build, Codespaces configuration and older framework examples have not yet been certified with Stable 0.2.2. For the validated CLI path, start with the official installation guide and Refund Governance example above.
+The PyPI bootstrap, container build, Codespaces configuration and older governed-agent example have not yet been certified with Stable 0.2.2. The four named offline framework references have a separate, tested scope described in the [compatibility matrix](docs/INTEGRATIONS.md). Start with the official installation guide and Refund Governance example.
 
 ## Road to Commercial V1
 
