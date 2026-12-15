@@ -3,7 +3,7 @@
 Keep n8n for workflow orchestration. Use the existing RBEK public execution
 contract for a bounded local action.
 
-This importable workflow targets self-hosted n8n 2.50.12 (Node.js 22),
+This importable workflow targets self-hosted n8n 2.50.12 (Node.js 24),
 RBEK CLI Stable 0.2.2 and CPython 3.12 on supported Linux x86-64.
 The npm distribution is used for this reproducible 2.x test only; n8n 3.x,
 n8n Cloud and other releases are not covered. See the [n8n npm installation
@@ -41,7 +41,8 @@ instance; it is intended for a fresh database.
 Install the [supported CLI 0.2.2](../../INSTALL.md) and n8n 2.50.12 from
 their official distributions before isolating the network. The automated
 [certification workflow](../../.github/workflows/sdk-contract.yml) prepares
-the versions in temporary runner directories and runs
+the versions in temporary runner directories, using CPython 3.11 for legacy
+native npm compilation and CPython 3.12 for the RBEK runtime, and runs
 `certify.py` as an unprivileged user in a separate network namespace
 containing only loopback. The script imports the workflow into a temporary
 n8n database, executes it using the real n8n Server CLI, checks all three
