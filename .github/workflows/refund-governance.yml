@@ -35,8 +35,33 @@ jobs:
         shell: bash
         run: |
           set -Eeuo pipefail
-          curl -fsSL https://releases.rbekplatform.com/cli/stable/install.sh | bash
-          test "$(rbek-cli --version)" = "RBEK 0.2.1"
+          # Certify the exact versioned release without moving Stable.
+          BASE="https://releases.rbekplatform.com/cli/stable/versions/0.2.2"
+          ROOT="$RUNNER_TEMP/rbek-release"
+          VERSION_DIR="$ROOT/stable/versions/0.2.2"
+          BIN_DIR="$RUNNER_TEMP/rbek-cli-bin"
+          PREFIX="$RUNNER_TEMP/rbek-cli-install"
+          mkdir -p "$VERSION_DIR"
+          for file in install.sh rbek-cli-0.2.2.tar.gz rbek-cli-0.2.2.tar.gz.sha256; do
+            curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --max-time 90 "$BASE/$file" -o "$VERSION_DIR/$file"
+          done
+          (
+            cd "$VERSION_DIR"
+            printf '%s  %s\n' \
+              99b6e9fb4a6032ed8e280690eae13948ded10c97957ee91221f23af9d4746b92 install.sh \
+              29ac5919b796bd06639aa9b3e8ef777806ae5c580a06f3043f253c26f0c8786a rbek-cli-0.2.2.tar.gz | sha256sum -c -
+            test "$(cat rbek-cli-0.2.2.tar.gz.sha256)" = "29ac5919b796bd06639aa9b3e8ef777806ae5c580a06f3043f253c26f0c8786a  rbek-cli-0.2.2.tar.gz"
+          )
+          RBEK_VERSION=0.2.2 RBEK_CHANNEL=stable RBEK_RELEASE_BASE="$ROOT" \
+            RBEK_PYTHON="$(command -v python)" RBEK_INSTALL_PREFIX="$PREFIX" \
+            RBEK_BIN_DIR="$BIN_DIR" bash "$VERSION_DIR/install.sh"
+          test "$("$BIN_DIR/rbek-cli" --version)" = "RBEK 0.2.2"
+          (
+            cd "$PREFIX/0.2.2/legal"
+            sha256sum --strict -c SHA256SUMS --quiet
+            test -f THIRD_PARTY_NOTICES.txt
+          )
+          printf '%s\n' "$BIN_DIR" >> "$GITHUB_PATH"
 
       - name: Static certification
         shell: bash
@@ -53,6 +78,8 @@ jobs:
 
       - name: Run public refund governance demo
         shell: bash
+        env:
+          RBEK_EXPECTED_VERSION: "0.2.2"
         run: |
           set -Eeuo pipefail
           DEMO="$GITHUB_WORKSPACE/examples/refund-governance/demo.sh"
