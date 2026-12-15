@@ -8,7 +8,7 @@ Independent execution governance for AI agents, autonomous workflows and softwar
 
 [Quickstart](QUICKSTART.md) · [Examples](examples/) · [Security](SECURITY.md) · [Website](https://rbekplatform.com)
 
-**Technical documentation:** [Architecture](docs/ARCHITECTURE.md) · [Trust model](docs/TRUST-MODEL.md) · [Execution evidence](docs/EXECUTION-EVIDENCE.md)
+**Technical documentation:** [Architecture](docs/ARCHITECTURE.md) · [Trust model](docs/TRUST-MODEL.md) · [Execution evidence](docs/EXECUTION-EVIDENCE.md) · [Cryptographic agility](docs/CRYPTOGRAPHIC-AGILITY.md)
 
 ## Intelligence is not authority.
 
