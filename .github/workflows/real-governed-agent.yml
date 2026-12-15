@@ -1,5 +1,4 @@
 name: Governed Agent Deterministic Proof
-
 on:
   push:
     paths:
@@ -10,119 +9,131 @@ on:
       - "examples/real-governed-agent/**"
       - ".github/workflows/real-governed-agent.yml"
   workflow_dispatch:
-
 permissions:
   contents: read
-
 jobs:
   deterministic-proof:
-    name: Deterministic Execution Verified
+    name: Offline plan, dry-run and gate proof
     runs-on: ubuntu-latest
     timeout-minutes: 10
-
     steps:
-      - name: Checkout
-        uses: actions/checkout@v6
-
-      - name: Set up Python
-        uses: actions/setup-python@v6
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
 
-      - name: Install RBEK CLI
+      - name: Install pinned CLI without changing Stable
         shell: bash
         run: |
           set -Eeuo pipefail
-          curl -fsSL https://releases.rbekplatform.com/cli/stable/install.sh | bash
-          rbek-cli --version
-          test "$(rbek-cli --version)" = "RBEK 0.2.0"
-
-      - name: Run offline governed demo twice
+          BASE="https://releases.rbekplatform.com/cli/stable/versions/0.2.2"
+          ROOT="$RUNNER_TEMP/agent-cli-release"
+          VERSION_DIR="$ROOT/stable/versions/0.2.2"
+          BIN_DIR="$RUNNER_TEMP/agent-cli-bin"
+          PREFIX="$RUNNER_TEMP/agent-cli-install"
+          mkdir -p "$VERSION_DIR"
+          for file in install.sh rbek-cli-0.2.2.tar.gz rbek-cli-0.2.2.tar.gz.sha256; do
+            curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --max-time 90 "$BASE/$file" -o "$VERSION_DIR/$file"
+          done
+          (
+            cd "$VERSION_DIR"
+            printf '%s  %s\n' \
+              99b6e9fb4a6032ed8e280690eae13948ded10c97957ee91221f23af9d4746b92 install.sh \
+              29ac5919b796bd06639aa9b3e8ef777806ae5c580a06f3043f253c26f0c8786a rbek-cli-0.2.2.tar.gz | sha256sum -c -
+            test "$(cat rbek-cli-0.2.2.tar.gz.sha256)" = "29ac5919b796bd06639aa9b3e8ef777806ae5c580a06f3043f253c26f0c8786a  rbek-cli-0.2.2.tar.gz"
+          )
+          RBEK_VERSION=0.2.2 RBEK_CHANNEL=stable RBEK_RELEASE_BASE="$ROOT" \
+            RBEK_PYTHON="$(command -v python)" RBEK_INSTALL_PREFIX="$PREFIX" \
+            RBEK_BIN_DIR="$BIN_DIR" bash "$VERSION_DIR/install.sh"
+          test "$("$BIN_DIR/rbek-cli" --version)" = "RBEK 0.2.2"
+      - name: Compile and check example syntax
         shell: bash
         run: |
           set -Eeuo pipefail
+          for script in examples/real-governed-agent/*.sh; do bash -n "$script"; done
+          python -m py_compile examples/real-governed-agent/*.py
 
+      - name: Run real offline proof twice and negative preflight
+        shell: bash
+        run: |
+          set -Eeuo pipefail
           DEMO="$GITHUB_WORKSPACE/examples/real-governed-agent/demo.sh"
-          RUN1="$RUNNER_TEMP/rbek-demo-run-1"
-          RUN2="$RUNNER_TEMP/rbek-demo-run-2"
-
-          mkdir -p "$RUN1" "$RUN2"
-
+          PY="$(command -v python)"
+          BIN="$RUNNER_TEMP/agent-cli-bin"
+          mkdir -p "$RUNNER_TEMP/agent-home" "$RUNNER_TEMP/rbek-demo-run-1" "$RUNNER_TEMP/rbek-demo-run-2" "$RUNNER_TEMP/rbek-demo-negative"
+          offline() {
+            sudo unshare --net -- runuser -u "$(id -un)" -- env -i \
+              HOME="$RUNNER_TEMP/agent-home" PATH="$BIN:/usr/bin:/bin" \
+              RBEK_PYTHON="$PY" PYTHONDONTWRITEBYTECODE=1 "$@"
+          }
+          offline "$PY" -c 'import os,socket; assert "OPENAI_API_KEY" not in os.environ; assert {n for _,n in socket.if_nameindex()} == {"lo"}'
+          for run in "$RUNNER_TEMP/rbek-demo-run-1" "$RUNNER_TEMP/rbek-demo-run-2"; do
+            (cd "$run"; offline bash "$DEMO" --offline) | tee "$run/output.log"
+            grep -Fxq 'DENY_PROOF=PASS' "$run/output.log"
+            grep -Fxq 'ALLOW_PROOF=PASS' "$run/output.log"
+            grep -Fxq 'RBEK_ZERO_FRICTION_DEMO=PASS' "$run/output.log"
+            test -s "$run/evidence/summary.json"
+          done
           (
-            cd "$RUN1"
-            "$DEMO"
-          ) | tee "$RUN1/output.log"
+            cd "$RUNNER_TEMP/rbek-demo-negative"
+            if offline env RBEK_CLI=/nonexistent/rbek-cli bash "$DEMO" --offline > missing.log 2>&1; then exit 1; fi
+            grep -Fxq 'REASON=RBEK_CLI_NOT_INSTALLED' missing.log
+            test ! -e evidence
+            mkdir evidence
+            printf '%s\n' preserve > evidence/sentinel
+            if offline bash "$DEMO" --offline > existing.log 2>&1; then exit 1; fi
+            grep -Fxq 'REASON=EVIDENCE_DIRECTORY_ALREADY_EXISTS_OR_UNWRITABLE' existing.log
+            test "$(cat evidence/sentinel)" = preserve
+            mkdir wrong-version
+            printf '%s\n' '#!/bin/sh' 'printf "%s\n" "RBEK 0.2.0"' > wrong-version/rbek-cli
+            chmod 700 wrong-version/rbek-cli
+            if offline env RBEK_CLI="$PWD/wrong-version/rbek-cli" bash "$DEMO" --offline > version.log 2>&1; then exit 1; fi
+            grep -Fxq 'REASON=RBEK_CLI_VERSION_MISMATCH' version.log
+          )
+          echo "AGENT_MISSING_RUNTIME_REJECTED=PASS"
+          echo "AGENT_EXISTING_EVIDENCE_PRESERVED=PASS"
+          echo "AGENT_WRONG_RUNTIME_REJECTED=PASS"
 
-          (
-            cd "$RUN2"
-            "$DEMO"
-          ) | tee "$RUN2/output.log"
-
-          grep -Fq "RBEK_ZERO_FRICTION_DEMO=PASS" "$RUN1/output.log"
-          grep -Fq "RBEK_ZERO_FRICTION_DEMO=PASS" "$RUN2/output.log"
-
-          test -f "$RUN1/evidence/summary.json"
-          test -f "$RUN2/evidence/summary.json"
-
-      - name: Verify deterministic evidence identity
+      - name: Verify normalized summary and raw CLI output conditions
         shell: bash
         run: |
           set -Eeuo pipefail
-
-          RUN1="$RUNNER_TEMP/rbek-demo-run-1"
-          RUN2="$RUNNER_TEMP/rbek-demo-run-2"
-
-          python - "$RUN1/evidence/summary.json" "$RUN2/evidence/summary.json" <<'PY'
-          import json
-          import pathlib
-          import sys
-
-          a = json.loads(pathlib.Path(sys.argv[1]).read_text(encoding="utf-8"))
-          b = json.loads(pathlib.Path(sys.argv[2]).read_text(encoding="utf-8"))
-
-          if a != b:
-              raise SystemExit("DETERMINISTIC_SUMMARY_MISMATCH")
-
-          assert a["mode"] == "offline"
-          assert a["network_execution_performed"] is False
-
-          assert a["unauthorized_action"]["decision"] == "DENY"
-          assert a["unauthorized_action"]["external_execution_performed"] is False
-
-          assert a["authorized_action"]["decision"] == "ALLOW"
-          assert a["authorized_action"]["dry_run"] == "PASS"
-          assert a["authorized_action"]["gate"] == "AUTHORIZED"
-
-          assert a["rbek_policy_enforcement"] == "REAL"
-          assert a["rbek_evidence_generation"] == "REAL"
-
-          print("DETERMINISTIC_EXECUTION_VERIFIED=PASS")
+          python - "$RUNNER_TEMP/rbek-demo-run-1" "$RUNNER_TEMP/rbek-demo-run-2" <<'PY'
+          import json, pathlib, sys
+          dirs = [pathlib.Path(p) / "evidence" for p in sys.argv[1:]]
+          summaries = []
+          for d in dirs:
+              def read(name):
+                  return json.loads((d / name).read_text(encoding="utf-8"))
+              summary = read("summary.json")
+              summaries.append((d / "summary.json").read_bytes())
+              assert summary["runtime_version"] == "0.2.2"
+              assert summary["mode"] == "offline"
+              assert summary["execution_performed"] is False
+              assert summary["network_execution_performed"] is False
+              assert summary["unauthorized_action"]["decision"] == "DENY"
+              assert summary["unauthorized_action"]["external_execution_performed"] is False
+              assert summary["authorized_action"]["decision"] == "ALLOW"
+              assert summary["authorized_action"]["dry_run"] == "PASS"
+              assert summary["authorized_action"]["gate"] == "AUTHORIZED"
+              assert summary["authorized_action"]["execution_performed"] is False
+              deny = [read("deny-decision.json")]
+              if (d / "deny-plan.json").exists():
+                  deny.append(read("deny-plan.json"))
+              statuses = {str(v.get("status", "")).upper() for v in deny}
+              assert statuses.intersection({"DENIED", "BLOCKED", "REJECTED"}), statuses
+              assert not statuses.intersection({"READY", "AUTHORIZED", "ALLOWED"})
+              assert read("allow-plan-output.json")["status"] == "READY"
+              assert read("allow-dry-output.json")["status"] == "PASS"
+              assert read("allow-gate-output.json")["status"] == "AUTHORIZED"
+              for name in ("allow-plan.json", "allow-dry-run.json", "allow-gate.json"):
+                  assert isinstance(read(name), dict)
+          assert summaries[0] == summaries[1]
+          print("AGENT_NORMALIZED_SUMMARY_IDENTITY=PASS")
+          print("AGENT_RAW_CLI_OUTPUT_CHECKS=PASS")
+          print("AGENT_OFFLINE_CERTIFICATION=PASS")
+          print("AGENT_MODEL_INVOCATION=NO")
+          print("AGENT_EXTERNAL_PROVIDER_EXECUTION=NO")
           PY
-
-      - name: Prepare public evidence artifact
-        shell: bash
-        run: |
-          set -Eeuo pipefail
-
-          RUN1="$RUNNER_TEMP/rbek-demo-run-1"
-
-          mkdir -p "$GITHUB_WORKSPACE/ci-evidence"
-          cp -a "$RUN1/evidence/." "$GITHUB_WORKSPACE/ci-evidence/"
-
-          {
-            echo "RBEK_GITHUB_ACTIONS_PROOF=PASS"
-            echo "MODE=offline"
-            echo "API_KEY_REQUIRED=FALSE"
-            echo "NETWORK_EXECUTION_PERFORMED=FALSE"
-            echo "POLICY_ENFORCEMENT=REAL"
-            echo "EVIDENCE_GENERATION=REAL"
-            echo "DETERMINISTIC_SUMMARY=PASS"
-          } > "$GITHUB_WORKSPACE/ci-evidence/CI-PROOF.txt"
-
-      - name: Upload deterministic evidence
-        uses: actions/upload-artifact@v6
-        with:
-          name: rbek-governed-agent-evidence
-          path: ci-evidence/
-          if-no-files-found: error
-          retention-days: 14
