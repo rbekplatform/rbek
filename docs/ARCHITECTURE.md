@@ -87,13 +87,13 @@ This is a reproducible illustration of the separation of proposal, policy, execu
 | SDK and external execution interface | Integration and validation in progress |
 | Durable authority and recovery | Internal validation; integrated release pending |
 | Cryptographic agility and post-quantum evidence profiles | Internal validation; integrated release pending |
-| Named framework integrations | Integration targets; public compatibility not established |
+| Named framework integrations | Four offline reference examples validated; [compatibility matrix](INTEGRATIONS.md) |
 
 The public CLI release is not Commercial V1. Older examples, PyPI bootstrap, container build and Codespaces have not yet been certified with CLI 0.2.2.
 
 ## 6. Framework-independent integration
 
-The intended integration model lets developers retain their orchestration layer and route eligible external actions through an independent authority. n8n, LangGraph, LangChain, OpenAI Agents SDK, CrewAI, Microsoft Agent Framework and MCP are integration targets. No official partnership or certified adapter is implied.
+The intended integration model lets developers retain their orchestration layer and route eligible external actions through an independent authority. Offline reference examples for n8n, LangGraph, OpenAI Agents SDK and CrewAI have been validated against CLI 0.2.2. See the [integration matrix](INTEGRATIONS.md) for the exact versions, test evidence and limits. LangChain, Microsoft Agent Framework and MCP remain integration targets. No official partnership, commercial adapter certification or live provider compatibility is implied.
 
 An integration must establish which actions are governed and which remain outside the boundary. An application that performs actions directly outside that boundary is not covered by the RBEK authorization decision.
 
@@ -102,6 +102,7 @@ An integration must establish which actions are governed and which remain outsid
 - [Installation and supported environment](../INSTALL.md)
 - [Refund Governance example](../examples/refund-governance/README.md)
 - [Public CI workflow](../.github/workflows/refund-governance.yml)
+- [Framework integrations and test evidence](INTEGRATIONS.md)
 - [Execution evidence and verification](EXECUTION-EVIDENCE.md)
 - [Trust model](TRUST-MODEL.md)
 
