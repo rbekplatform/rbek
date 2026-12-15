@@ -9,6 +9,8 @@ on:
       - "tests/integrations/test_langgraph_offline.py"
       - "examples/crewai-governed-tool/**"
       - "tests/integrations/test_crewai_offline.py"
+      - "examples/openai-agents-governed-tool/**"
+      - "tests/integrations/test_openai_agents_offline.py"
   pull_request:
     paths:
       - ".github/workflows/sdk-contract.yml"
@@ -17,6 +19,8 @@ on:
       - "tests/integrations/test_langgraph_offline.py"
       - "examples/crewai-governed-tool/**"
       - "tests/integrations/test_crewai_offline.py"
+      - "examples/openai-agents-governed-tool/**"
+      - "tests/integrations/test_openai_agents_offline.py"
   workflow_dispatch:
 
 permissions:
@@ -164,6 +168,42 @@ jobs:
           grep -Fxq 'LLM_INVOCATION_PERFORMED=FALSE' "$RUNNER_TEMP/crewai-advanced.log"
           echo "CREWAI_ADVANCED_OFFLINE=PASS"
           echo "CREWAI_CERTIFICATION=PASS"
+      - name: Install OpenAI Agents SDK dependencies
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          python -m venv "$RUNNER_TEMP/openai-agents-venv"
+          "$RUNNER_TEMP/openai-agents-venv/bin/python" -m pip --isolated install --disable-pip-version-check --index-url https://pypi.org/simple --only-binary=:all: -r examples/openai-agents-governed-tool/requirements.txt
+          "$RUNNER_TEMP/openai-agents-venv/bin/python" -m pip check
+          "$RUNNER_TEMP/openai-agents-venv/bin/python" -m pip freeze
+      - name: Certify OpenAI Agents FunctionTool without model or external provider access
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          EXAMPLE="$GITHUB_WORKSPACE/examples/openai-agents-governed-tool"
+          PY="$RUNNER_TEMP/openai-agents-venv/bin/python"
+          mkdir -p "$RUNNER_TEMP/openai-agents-test-home"
+          offline() {
+            sudo unshare --net -- runuser -u "$(id -un)" -- env -i \
+              HOME="$RUNNER_TEMP/openai-agents-test-home" \
+              PATH="$RUNNER_TEMP/sdk-cli-bin:/usr/bin:/bin" \
+              OPENAI_AGENTS_DISABLE_TRACING=1 OTEL_SDK_DISABLED=true \
+              PYTHONDONTWRITEBYTECODE=1 \
+              "$@"
+          }
+          offline "$PY" -I -m py_compile "$EXAMPLE/quickstart.py" "$EXAMPLE/offline_demo.py" "$GITHUB_WORKSPACE/tests/integrations/test_openai_agents_offline.py"
+          offline "$PY" -I -B "$GITHUB_WORKSPACE/tests/integrations/test_openai_agents_offline.py"
+          offline "$PY" -I -B "$EXAMPLE/quickstart.py" | tee "$RUNNER_TEMP/openai-agents-quickstart.log"
+          grep -Fq 'local_policy_status: DENIED' "$RUNNER_TEMP/openai-agents-quickstart.log"
+          grep -Fq 'local_policy_executed: False' "$RUNNER_TEMP/openai-agents-quickstart.log"
+          offline "$PY" -I -B "$EXAMPLE/offline_demo.py" | tee "$RUNNER_TEMP/openai-agents-local.log"
+          grep -Fxq 'OPENAI_AGENTS_SDK_DENY=PASS' "$RUNNER_TEMP/openai-agents-local.log"
+          grep -Fxq 'OPENAI_AGENTS_ALLOW_NO_EXECUTION_REQUEST=PASS' "$RUNNER_TEMP/openai-agents-local.log"
+          grep -Fxq 'OPENAI_AGENTS_BOUNDED_LOCAL_CLI_EXECUTION=PASS' "$RUNNER_TEMP/openai-agents-local.log"
+          grep -Fxq 'OPENAI_AGENTS_RUNNER_EXECUTION=NO' "$RUNNER_TEMP/openai-agents-local.log"
+          grep -Fxq 'OPENAI_AGENTS_LLM_INVOCATION=NO' "$RUNNER_TEMP/openai-agents-local.log"
+          grep -Fxq 'OPENAI_AGENTS_EXTERNAL_API_EXECUTION=NO' "$RUNNER_TEMP/openai-agents-local.log"
+          echo "OPENAI_AGENTS_CERTIFICATION=PASS"
   dependency-resolution:
     runs-on: ubuntu-latest
     timeout-minutes: 15
