@@ -54,8 +54,8 @@ def _run_local_policy() -> None:
     print("local_policy_executed:", result.executed)
 
 
-def _run_agent(*, live: bool) -> None:
-    from agents import Agent, Runner, function_tool
+def build_weather_tool(*, live: bool = False):
+    from agents import function_tool
 
     @function_tool
     def governed_weather(
@@ -68,6 +68,14 @@ def _run_agent(*, live: bool) -> None:
             longitude,
             live=live,
         )
+
+    return governed_weather
+
+
+def _run_agent(*, live: bool) -> None:
+    from agents import Agent, Runner
+
+    governed_weather = build_weather_tool(live=live)
 
     agent = Agent(
         name="RBEK governed weather agent",
