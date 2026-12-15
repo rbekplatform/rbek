@@ -224,7 +224,7 @@ jobs:
           python-version: "3.12"
       - uses: actions/setup-node@v4
         with:
-          node-version: "22"
+          node-version: "24"
       - name: Install pinned CLI without changing Stable
         shell: bash
         run: |
@@ -258,6 +258,7 @@ jobs:
           # Legacy node-gyp 8.x needs distutils; keep the RBEK runtime on 3.12.
           "$NODE_GYP_FORCE_PYTHON" -c 'import sys; from distutils.version import StrictVersion; assert sys.version_info[:2] == (3, 11); print("N8N_BUILD_PYTHON=3.11")'
           python -c 'import sys; assert sys.version_info[:2] == (3, 12); print("RBEK_RUNTIME_PYTHON=3.12")'
+          node -e 'if (Number(process.versions.node.split(".")[0]) !== 24) process.exit(1); console.log("N8N_NODE_VERSION=" + process.versions.node)'
           mkdir -p "$RUNNER_TEMP/n8n-install"
           npm install --prefix "$RUNNER_TEMP/n8n-install" --registry https://registry.npmjs.org --no-audit --no-fund --save-exact n8n@2.50.12
           # Check n8n identity only inside the isolated functional test.
