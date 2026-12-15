@@ -7,12 +7,16 @@ on:
       - "tests/sdk/**"
       - "examples/langgraph-governed-tool/**"
       - "tests/integrations/test_langgraph_offline.py"
+      - "examples/crewai-governed-tool/**"
+      - "tests/integrations/test_crewai_offline.py"
   pull_request:
     paths:
       - ".github/workflows/sdk-contract.yml"
       - "tests/sdk/**"
       - "examples/langgraph-governed-tool/**"
       - "tests/integrations/test_langgraph_offline.py"
+      - "examples/crewai-governed-tool/**"
+      - "tests/integrations/test_crewai_offline.py"
   workflow_dispatch:
 
 permissions:
@@ -117,6 +121,49 @@ jobs:
           grep -Fq 'Offline governance proof complete.' "$RUNNER_TEMP/langgraph-advanced.log"
           echo "LANGGRAPH_ADVANCED_OFFLINE=PASS"
           echo "LANGGRAPH_CERTIFICATION=PASS"
+      - name: Install CrewAI dependencies for isolated integration tests
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          python -m venv "$RUNNER_TEMP/crewai-venv"
+          "$RUNNER_TEMP/crewai-venv/bin/python" -m pip --isolated install --disable-pip-version-check --index-url https://pypi.org/simple --only-binary=:all: -r examples/crewai-governed-tool/requirements.txt
+          "$RUNNER_TEMP/crewai-venv/bin/python" -m pip check
+          "$RUNNER_TEMP/crewai-venv/bin/python" -m pip freeze
+      - name: Certify CrewAI without model or external provider access
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          EXAMPLE="$GITHUB_WORKSPACE/examples/crewai-governed-tool"
+          PY="$RUNNER_TEMP/crewai-venv/bin/python"
+          mkdir -p "$RUNNER_TEMP/crewai-test-home"
+          offline() {
+            sudo unshare --net -- runuser -u "$(id -un)" -- env -i \
+              HOME="$RUNNER_TEMP/crewai-test-home" \
+              PATH="$RUNNER_TEMP/sdk-cli-bin:/usr/bin:/bin" \
+              CREWAI_DISABLE_TELEMETRY=true OTEL_SDK_DISABLED=true \
+              PYTHONDONTWRITEBYTECODE=1 \
+              "$@"
+          }
+          bash -n "$EXAMPLE/run.sh"
+          offline "$PY" -I -m py_compile "$EXAMPLE/quickstart.py" "$EXAMPLE/offline_demo.py" "$EXAMPLE/run.py" "$EXAMPLE/crew.py" "$EXAMPLE/governed_tool.py" "$GITHUB_WORKSPACE/tests/integrations/test_crewai_offline.py"
+          offline "$PY" -I -B "$GITHUB_WORKSPACE/tests/integrations/test_crewai_offline.py"
+          offline "$PY" -I -B "$EXAMPLE/quickstart.py" | tee "$RUNNER_TEMP/crewai-quickstart.log"
+          grep -Fq 'local_policy: status=DENIED executed=False' "$RUNNER_TEMP/crewai-quickstart.log"
+          offline "$PY" -I -B "$EXAMPLE/offline_demo.py" | tee "$RUNNER_TEMP/crewai-local.log"
+          grep -Fxq 'CREWAI_SDK_DENY=PASS' "$RUNNER_TEMP/crewai-local.log"
+          grep -Fxq 'CREWAI_ALLOW_NO_EXECUTION_REQUEST=PASS' "$RUNNER_TEMP/crewai-local.log"
+          grep -Fxq 'CREWAI_BOUNDED_LOCAL_CLI_EXECUTION=PASS' "$RUNNER_TEMP/crewai-local.log"
+          grep -Fxq 'CREWAI_LLM_INVOCATION=NO' "$RUNNER_TEMP/crewai-local.log"
+          grep -Fxq 'CREWAI_EXTERNAL_API_EXECUTION=NO' "$RUNNER_TEMP/crewai-local.log"
+          offline "$PY" -I -B -c 'import runpy,sys,pathlib; p=pathlib.Path(sys.argv[1]); sys.path.insert(0,str(p.parent)); sys.argv=[str(p)]; runpy.run_path(str(p),run_name="__main__")' "$EXAMPLE/run.py" | tee "$RUNNER_TEMP/crewai-advanced.log"
+          grep -Fxq 'REAL_CREWAI_REFERENCE_TAMPERED_GATE=PASS' "$RUNNER_TEMP/crewai-advanced.log"
+          grep -Fxq 'CREWAI_AGENT_OBJECT=PASS' "$RUNNER_TEMP/crewai-advanced.log"
+          grep -Fxq 'CREWAI_TASK_OBJECT=PASS' "$RUNNER_TEMP/crewai-advanced.log"
+          grep -Fxq 'CREWAI_CREW_OBJECT=PASS' "$RUNNER_TEMP/crewai-advanced.log"
+          grep -Fxq 'CREWAI_BASETOOL_EXECUTION=PASS' "$RUNNER_TEMP/crewai-advanced.log"
+          grep -Fxq 'LLM_INVOCATION_PERFORMED=FALSE' "$RUNNER_TEMP/crewai-advanced.log"
+          echo "CREWAI_ADVANCED_OFFLINE=PASS"
+          echo "CREWAI_CERTIFICATION=PASS"
   dependency-resolution:
     runs-on: ubuntu-latest
     timeout-minutes: 15
