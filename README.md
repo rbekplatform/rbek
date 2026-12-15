@@ -8,6 +8,8 @@ Independent execution governance for AI agents, autonomous workflows and softwar
 
 [Quickstart](QUICKSTART.md) · [Examples](examples/) · [Security](SECURITY.md) · [Website](https://rbekplatform.com)
 
+**Technical documentation:** [Architecture](docs/ARCHITECTURE.md) · [Trust model](docs/TRUST-MODEL.md) · [Execution evidence](docs/EXECUTION-EVIDENCE.md)
+
 ## Intelligence is not authority.
 
 AI agents can reason, plan and invoke tools. When those tools affect real systems, a model's decision is not enough: an action also needs independent authorization.
