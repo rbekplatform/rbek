@@ -4,7 +4,7 @@ set -Eeuo pipefail
 main() {
     local CLI="${RBEK_CLI:-rbek-cli}"
     local PY="${RBEK_PYTHON:-python3}"
-    local EXPECTED_VERSION="${RBEK_EXPECTED_VERSION:-0.2.1}"
+    local EXPECTED_VERSION="${RBEK_EXPECTED_VERSION:-0.2.2}"
     local RAW="https://raw.githubusercontent.com/rbekplatform/rbek/main/examples/refund-governance/run.py"
     WORK=""
     local RUNNER=""
@@ -32,7 +32,7 @@ main() {
     }
 
     if ! command -v "$CLI" >/dev/null 2>&1; then
-        if [ "$EXPECTED_VERSION" != "0.2.1" ]; then
+        if [ "$EXPECTED_VERSION" != "0.2.2" ]; then
             echo "DEMO_STATUS=BLOCKED"
             echo "REASON=EXPLICIT_VERSION_INSTALLATION_REQUIRED"
             return 21
