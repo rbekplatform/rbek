@@ -39,7 +39,7 @@
   "next_milestone": "RBEK-GITHUB-003C_TECHNICAL_CREDIBILITY_CERTIFICATION",
   "official_release_host": "https://releases.rbekplatform.com",
   "program": "RBEK-GITHUB-003",
-  "public_stable_version": "0.2.0",
+  "public_stable_version": "0.2.2",
   "real_governed_agent_demo": "PUBLIC",
   "real_governed_agent_demo_runtime_validation": "PASS",
   "repository": "rbekplatform/rbek",

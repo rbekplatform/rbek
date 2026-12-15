@@ -1,11 +1,13 @@
 # RBEK Developer Quickstart
 
-This is the shortest path from a clean machine to a running local RBEK project.
+This is the local Developer CLI walkthrough. Use the supported Linux x86-64, CPython 3.12 environment described in [INSTALL.md](INSTALL.md).
 
 ## 1. Install
 
 ```bash
-curl -fsSL https://releases.rbekplatform.com/cli/stable/install.sh | bash
+curl -fsSL https://releases.rbekplatform.com/cli/stable/install.sh -o rbek-install.sh
+RBEK_PYTHON=python3.12 bash rbek-install.sh
+export PATH="$HOME/.local/bin:$PATH"
 ```
 
 ## 2. Verify
@@ -17,7 +19,7 @@ rbek-cli --version
 Expected current stable:
 
 ```text
-RBEK 0.2.0
+RBEK 0.2.2
 ```
 
 ## 3. Check local readiness

@@ -48,7 +48,7 @@ To try the governed local execution path, inspect the [demo script](examples/ref
 bash examples/refund-governance/demo.sh
 ```
 
-The script installs the public CLI if needed. The permitted action uses a bounded local execution target; it does not issue a real refund, move money or contact a payment processor. The policy-only example does not itself execute an action.
+Use the supported environment and PATH setup in [INSTALL.md](INSTALL.md). The script installs the public CLI if needed. The permitted action uses a bounded local execution target; it does not issue a real refund, move money or contact a payment processor. The policy-only example does not itself execute an action.
 
 [Read the complete refund governance example](examples/refund-governance/README.md) · [Inspect the CI workflow](.github/workflows/refund-governance.yml)
 
@@ -99,7 +99,7 @@ ML-DSA is standardized in [NIST FIPS 204](https://csrc.nist.gov/pubs/fips/204/fi
 
 | Component | Availability |
 | --- | --- |
-| Developer CLI | Public release channel |
+| Developer CLI | Stable 0.2.2 — Linux x86-64, CPython 3.12 |
 | Refund governance and governed agent examples | Published in this repository |
 | Developer Portal | Staging / development |
 | Organization, project and application management | Staging / development |
@@ -126,9 +126,9 @@ See the [complete quickstart](QUICKSTART.md). The official distribution host is 
 
 ### Try a real governed agent
 
-The [governed agent example](examples/real-governed-agent/README.md) provides a zero-key offline mode and an optional live model and weather API path. The live path requires the caller's OpenAI API key and network access. Follow the example's instructions and use a test environment.
+The [governed agent example](examples/real-governed-agent/README.md) provides a zero-key offline mode and an optional live model and weather API path. It currently expects CLI 0.2.0 and requires a compatibility update for Stable 0.2.2. The live path requires the caller's OpenAI API key and network access.
 
-[Open in GitHub Codespaces](https://codespaces.new/rbekplatform/rbek?quickstart=1)
+The PyPI bootstrap, container build, Codespaces configuration and older framework examples have not yet been certified with Stable 0.2.2. For the validated CLI path, start with the official installation guide and Refund Governance example above.
 
 ## Road to Commercial V1
 
