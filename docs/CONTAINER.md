@@ -44,8 +44,11 @@ byte or independently security-audited. Non-root execution does not constitute
 a hardened production deployment or an immutable runtime filesystem.
 The candidate does not certify ARM64, live providers or commercial deployment.
 
-The existing GHCR publication and anonymous pull workflows are historical
-0.2.0 contracts. **Do not dispatch the historical publication workflow**
-against this candidate: its version and Stable tags have not been reconciled.
-Registry publication, tag changes and anonymous pull certification require
-a separate authorization and pre-publication checks.
+The historical GHCR publisher is fail-closed in this revision: manual
+dispatch only, no token permissions, no build or push steps, and an
+unconditional failure. Earlier Git refs retain their original workflow
+contents. Do not dispatch historical publication workflows. The anonymous
+pull workflow remains a historical 0.2.0 contract and does not certify
+this candidate. Registry publication, tag changes and current anonymous
+pull certification require separate authorization and pre-publication
+checks.
