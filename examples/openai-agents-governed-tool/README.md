@@ -50,9 +50,32 @@ Policy.evaluate is a local business-policy pre-check.
 It does not perform provider execution and must not be described as
 equivalent to the canonical RBEK runtime gate.
 
+## Offline local FunctionTool execution proof
+
+Use the [supported CLI 0.2.2 installation](../../INSTALL.md) and a separate
+CPython 3.12 environment with the pinned requirements. After installing
+dependencies, run:
+
+~~~bash
+python offline_demo.py
+~~~
+
+The example constructs a real OpenAI Agents SDK Agent and FunctionTool
+and invokes the tool locally through its SDK callback. No Runner, model,
+API key, or external weather-provider call is required. The RBEK SDK
+evaluates the local policy. An allowed, explicitly requested action
+invokes the bounded customer-transform CLI path and checks the reported
+execution and evidence fields. Denied actions and actions without an
+execution request do not invoke the CLI.
+
+Only latitude and longitude appear in the tool's input schema; the caller
+sets execution mode separately. The positive path invokes the CLI directly,
+not SDK `GovernedAction.execute`. This offline proof does not certify
+Runner execution, model-driven tool selection or live provider dispatch.
+
 ## 2. Real OpenAI agent, no provider effect
 
-Set an OpenAI API key and run:
+This optional mode is outside the offline certification. Set an OpenAI API key and run:
 
 ~~~bash
 export OPENAI_API_KEY=...
@@ -72,7 +95,7 @@ No external weather-provider action is performed by this mode.
 
 ## 3. Real agent with governed provider execution
 
-Real governed provider execution additionally requires the RBEK CLI.
+This optional mode is outside the offline certification. Real governed provider execution additionally requires the RBEK CLI.
 
 Then run:
 

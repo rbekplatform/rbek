@@ -41,9 +41,31 @@ without performing provider execution.
 provider execution and it should not be described as equivalent to the
 canonical RBEK runtime gate.
 
+## Offline local execution proof
+
+Use the [supported CLI 0.2.2 installation](../../INSTALL.md) and a separate
+CPython 3.12 environment with the pinned requirements (CrewAI 1.15.5 and
+RBEK SDK 0.3.0a3). After installing dependencies, run:
+
+```bash
+python offline_demo.py
+```
+
+This example calls a real CrewAI BaseTool directly, without invoking an LLM
+or running an autonomous crew. It evaluates the local business policy using
+the SDK. For an allowed and explicitly requested proposal, it invokes
+the documented bounded customer-transform CLI action and checks the reported
+execution and evidence fields. Denied proposals and proposals without an
+execution request do not invoke the CLI. The local tool's input schema
+contains only coordinates; execution mode is set by the caller.
+
+No weather request, model call, database action or external provider
+execution is required. The positive path invokes the CLI directly, not SDK
+`GovernedAction.execute`. It does not certify SDK live provider dispatch.
+
 ## Real governed provider execution
 
-Real governed provider execution requires the RBEK CLI:
+The live path is retained for separate validation; it is not covered by the offline certification. Real governed provider execution requires the RBEK CLI:
 
 ```bash
 curl -fsSL https://releases.rbekplatform.com/cli/stable/install.sh | bash
@@ -99,7 +121,7 @@ GovernedAction
 
 ## Advanced governance proof
 
-The original lower-level CrewAI governance proof remains available unchanged:
+The lower-level CrewAI governance proof requires CLI 0.2.2:
 
 ```bash
 ./run.sh
@@ -108,7 +130,7 @@ The original lower-level CrewAI governance proof remains available unchanged:
 It creates real CrewAI `Agent`, `Task`, `Crew`, and `BaseTool` objects and
 demonstrates execution-gate integrity with the `TAMPERED_GATE` case.
 
-Run its authorized external path with:
+For its authorized external path (not part of offline certification):
 
 ```bash
 ./run.sh --allow
