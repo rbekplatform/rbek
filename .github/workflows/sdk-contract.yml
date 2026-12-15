@@ -1,0 +1,109 @@
+name: Public SDK Contract Audit
+
+on:
+  push:
+    paths:
+      - ".github/workflows/sdk-contract.yml"
+      - "tests/sdk/**"
+  pull_request:
+    paths:
+      - ".github/workflows/sdk-contract.yml"
+      - "tests/sdk/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  sdk-contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Install exact public Alpha SDK
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          python -m venv "$RUNNER_TEMP/sdk-venv"
+          "$RUNNER_TEMP/sdk-venv/bin/python" -m pip --isolated install --disable-pip-version-check --index-url https://pypi.org/simple --only-binary=:all: "rbek==0.3.0a3"
+          "$RUNNER_TEMP/sdk-venv/bin/python" -m pip check
+          "$RUNNER_TEMP/sdk-venv/bin/python" -m pip freeze
+      - name: Install pinned CLI without changing Stable
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          BASE="https://releases.rbekplatform.com/cli/stable/versions/0.2.2"
+          ROOT="$RUNNER_TEMP/sdk-cli-release"
+          VERSION_DIR="$ROOT/stable/versions/0.2.2"
+          BIN_DIR="$RUNNER_TEMP/sdk-cli-bin"
+          PREFIX="$RUNNER_TEMP/sdk-cli-install"
+          mkdir -p "$VERSION_DIR"
+          for file in install.sh rbek-cli-0.2.2.tar.gz rbek-cli-0.2.2.tar.gz.sha256; do
+            curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --max-time 90 "$BASE/$file" -o "$VERSION_DIR/$file"
+          done
+          (
+            cd "$VERSION_DIR"
+            printf '%s  %s\n' \
+              99b6e9fb4a6032ed8e280690eae13948ded10c97957ee91221f23af9d4746b92 install.sh \
+              29ac5919b796bd06639aa9b3e8ef777806ae5c580a06f3043f253c26f0c8786a rbek-cli-0.2.2.tar.gz | sha256sum -c -
+            test "$(cat rbek-cli-0.2.2.tar.gz.sha256)" = "29ac5919b796bd06639aa9b3e8ef777806ae5c580a06f3043f253c26f0c8786a  rbek-cli-0.2.2.tar.gz"
+          )
+          RBEK_VERSION=0.2.2 RBEK_CHANNEL=stable RBEK_RELEASE_BASE="$ROOT" \
+            RBEK_PYTHON="$(command -v python)" RBEK_INSTALL_PREFIX="$PREFIX" \
+            RBEK_BIN_DIR="$BIN_DIR" bash "$VERSION_DIR/install.sh"
+          test "$("$BIN_DIR/rbek-cli" --version)" = "RBEK 0.2.2"
+      - name: Offline SDK surface and CLI coexistence
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          mkdir -p "$RUNNER_TEMP/sdk-test-home"
+          sudo unshare --net -- runuser -u "$(id -un)" -- env -i \
+            HOME="$RUNNER_TEMP/sdk-test-home" \
+            PATH="$RUNNER_TEMP/sdk-cli-bin:/usr/bin:/bin" \
+            RBEK_CERT_BIN="$RUNNER_TEMP/sdk-cli-bin" \
+            PYTHONDONTWRITEBYTECODE=1 \
+            "$RUNNER_TEMP/sdk-venv/bin/python" -I -m py_compile "$GITHUB_WORKSPACE/tests/sdk/test_public_contract.py"
+          sudo unshare --net -- runuser -u "$(id -un)" -- env -i \
+            HOME="$RUNNER_TEMP/sdk-test-home" \
+            PATH="$RUNNER_TEMP/sdk-cli-bin:/usr/bin:/bin" \
+            RBEK_CERT_BIN="$RUNNER_TEMP/sdk-cli-bin" \
+            "$RUNNER_TEMP/sdk-venv/bin/python" -I -B "$GITHUB_WORKSPACE/tests/sdk/test_public_contract.py"
+          echo "SDK_SURFACE_AND_LOCAL_POLICY=PASS"
+          echo "SDK_CLI_COEXISTENCE=PASS"
+          echo "LIVE_PROVIDER_EXECUTION=NOT_TESTED"
+  dependency-resolution:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        example: [langgraph-governed-tool, crewai-governed-tool, openai-agents-governed-tool, governed-payment]
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Resolve declared dependencies without installing
+        shell: bash
+        env:
+          EXAMPLE: ${{ matrix.example }}
+        run: |
+          set -Eeuo pipefail
+          python -m venv "$RUNNER_TEMP/resolve"
+          "$RUNNER_TEMP/resolve/bin/python" -m pip --isolated install --disable-pip-version-check --index-url https://pypi.org/simple --only-binary=:all: --dry-run --ignore-installed --report "$RUNNER_TEMP/resolution.json" -r "examples/$EXAMPLE/requirements.txt"
+          python - "$RUNNER_TEMP/resolution.json" <<'PY'
+          import json, sys
+          data = json.load(open(sys.argv[1], encoding="utf-8"))
+          packages = {x["metadata"]["name"].lower(): x["metadata"]["version"] for x in data["install"]}
+          assert packages["rbek"] == "0.3.0a3", packages
+          print("RESOLVED_PACKAGE_COUNT", len(packages))
+          print("SDK_VERSION", packages["rbek"])
+          print("DEPENDENCY_RESOLUTION=PASS")
+          PY
