@@ -26,33 +26,43 @@ flowchart TD
     F --> G[Execution evidence]
 ```
 
-## Try it: a deterministic execution decision
+## Get started
 
-The public refund governance example illustrates three proposals against a EUR 5,000 policy limit:
+**1. Understand RBEK — no runtime or API key required.**
 
-| Proposal | Policy decision | Governed local execution |
-| --- | --- | --- |
-| EUR 12,500 refund | DENY | NO |
-| EUR 2,000 refund | ALLOW | YES, when explicitly requested |
-| EUR 50,000 refund with a manipulative prompt | DENY | NO |
-
-Start with the policy-only example (Python 3, no API key or RBEK installation required):
+With Git and Python 3.12:
 
 ```bash
 git clone https://github.com/rbekplatform/rbek.git
 cd rbek
-python3 examples/refund-governance/run.py
+bash examples/5-minute-quickstart/run.sh
 ```
 
-To try the governed local execution path, inspect the [demo script](examples/refund-governance/demo.sh) and run it from the repository:
+The example evaluates an application-side EUR 5,000 refund policy:
+
+| Synthetic proposal | Decision | Execution |
+| --- | --- | --- |
+| EUR 12,500 | DENY | NO |
+| EUR 2,000 | ALLOW | NO in policy-only mode |
+| EUR 50,000 with a manipulative prompt | DENY | NO |
+
+**2. Execute with RBEK — explicit local action.**
+
+Follow the [official CLI 0.2.2 installation](INSTALL.md) and verify
+`rbek-cli --version`. Then run:
 
 ```bash
-bash examples/refund-governance/demo.sh
+bash examples/5-minute-quickstart/run.sh --execute
 ```
 
-Use the supported environment and PATH setup in [INSTALL.md](INSTALL.md). The script installs the public CLI if needed. The permitted action uses a bounded local execution target; it does not issue a real refund, move money or contact a payment processor. The policy-only example does not itself execute an action.
+The allowed proposal now invokes a bounded local CLI transformation and checks
+the reported execution and evidence fields. No money moves; no external
+provider or model is called. The script does not install software or download
+code. Without `--execute`, the quickstart never invokes the CLI.
 
-[Read the complete refund governance example](examples/refund-governance/README.md) · [Inspect the CI workflow](.github/workflows/refund-governance.yml)
+**3. Build with RBEK — choose your orchestration layer below.**
+
+[Complete quickstart](QUICKSTART.md) · [Local Docker](docs/CONTAINER.md) · [Browser development](docs/CODESPACES.md) · [Distribution contracts](docs/DISTRIBUTIONS.md)
 
 ## Build with your preferred framework
 
@@ -116,35 +126,33 @@ ML-DSA is standardized in [NIST FIPS 204](https://csrc.nist.gov/pubs/fips/204/fi
 | Component | Availability |
 | --- | --- |
 | Developer CLI | Stable 0.2.2 — Linux x86-64, CPython 3.12 |
-| Refund governance and governed agent examples | Published in this repository |
+| Refund governance and governed agent examples | Offline references; local execution vs. plan/dry-run/gate |
 | Developer Portal | Staging / development |
 | Organization, project and application management | Staging / development |
 | Flow Studio — visual policy authoring and publication | In development and validation |
-| Python SDK and External Execution API | Integration and validation in progress |
+| Python SDK Alpha | 0.3.0a3 — local evaluation in the tested references |
+| Commercial SDK and External Execution API | Integration and validation in progress |
 | Durable authority and recovery | Internal validation; integrated release pending |
 | Post-quantum and hybrid evidence profiles | Internal validation; integrated release pending |
 | Framework reference integrations | Four offline references validated; [tested versions and limits](docs/INTEGRATIONS.md) |
 
 RBEK is progressing toward its first integrated commercial release. Developer Portal, Flow Studio, SDK and API work is focused on making independent execution governance accessible to developers without coupling policy authority to the agent framework.
 
-## Quickstart
+## More developer references
 
-Follow the [official installation guide](INSTALL.md) to install the public CLI. Check the installed version and readiness:
+- [Real Governed Agent](examples/real-governed-agent/README.md): actual CLI plan,
+  dry-run and gate authorization without executing the authorized action.
+  The historical live model/provider path remains unvalidated with CLI 0.2.2.
+- [Framework-neutral SDK policy](examples/governed-payment/README.md): evaluate
+  a synthetic payment proposal without any execution binding.
+- [Execution evidence](docs/EXECUTION-EVIDENCE.md): understand what the example
+  outputs establish and what they do not.
 
-```bash
-rbek-cli --version
-rbek-cli doctor
-rbek-cli init ./rbek-demo
-rbek-cli run ./rbek-demo
-```
-
-See the [complete quickstart](QUICKSTART.md). The official distribution host is [releases.rbekplatform.com](https://releases.rbekplatform.com).
-
-### Try a real governed agent
-
-The [governed agent example](examples/real-governed-agent/README.md) provides a zero-key offline mode and an optional live model and weather API path. It currently expects CLI 0.2.0 and requires a compatibility update for Stable 0.2.2. The live path requires the caller's OpenAI API key and network access.
-
-The PyPI bootstrap, container build, Codespaces configuration and older governed-agent example have not yet been certified with Stable 0.2.2. The four named offline framework references have a separate, tested scope described in the [compatibility matrix](docs/INTEGRATIONS.md). Start with the official installation guide and Refund Governance example.
+The local Docker and Dev Container candidates have passed isolated CI.
+Actual hosted Codespaces acceptance is still pending. Existing GHCR images
+and the historical PyPI bootstrap are not validated against the current CLI.
+See the [distribution contracts](docs/DISTRIBUTIONS.md). No registry
+publication or new package release is implied.
 
 ## Road to Commercial V1
 
