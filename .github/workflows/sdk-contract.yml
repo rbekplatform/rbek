@@ -5,10 +5,14 @@ on:
     paths:
       - ".github/workflows/sdk-contract.yml"
       - "tests/sdk/**"
+      - "examples/langgraph-governed-tool/**"
+      - "tests/integrations/test_langgraph_offline.py"
   pull_request:
     paths:
       - ".github/workflows/sdk-contract.yml"
       - "tests/sdk/**"
+      - "examples/langgraph-governed-tool/**"
+      - "tests/integrations/test_langgraph_offline.py"
   workflow_dispatch:
 
 permissions:
@@ -76,6 +80,43 @@ jobs:
           echo "SDK_SURFACE_AND_LOCAL_POLICY=PASS"
           echo "SDK_CLI_COEXISTENCE=PASS"
           echo "LIVE_PROVIDER_EXECUTION=NOT_TESTED"
+      - name: Install LangGraph dependencies for isolated integration tests
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          python -m venv "$RUNNER_TEMP/langgraph-venv"
+          "$RUNNER_TEMP/langgraph-venv/bin/python" -m pip --isolated install --disable-pip-version-check --index-url https://pypi.org/simple --only-binary=:all: -r examples/langgraph-governed-tool/requirements.txt
+          "$RUNNER_TEMP/langgraph-venv/bin/python" -m pip check
+          "$RUNNER_TEMP/langgraph-venv/bin/python" -m pip freeze
+      - name: Certify LangGraph without external provider access
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          EXAMPLE="$GITHUB_WORKSPACE/examples/langgraph-governed-tool"
+          PY="$RUNNER_TEMP/langgraph-venv/bin/python"
+          mkdir -p "$RUNNER_TEMP/langgraph-test-home"
+          offline() {
+            sudo unshare --net -- runuser -u "$(id -un)" -- env -i \
+              HOME="$RUNNER_TEMP/langgraph-test-home" \
+              PATH="$RUNNER_TEMP/sdk-cli-bin:/usr/bin:/bin" \
+              PYTHONDONTWRITEBYTECODE=1 \
+              "$@"
+          }
+          bash -n "$EXAMPLE/demo.sh"
+          offline "$PY" -I -m py_compile "$EXAMPLE/quickstart.py" "$EXAMPLE/offline_demo.py" "$EXAMPLE/demo.py" "$GITHUB_WORKSPACE/tests/integrations/test_langgraph_offline.py"
+          offline "$PY" -I -B "$GITHUB_WORKSPACE/tests/integrations/test_langgraph_offline.py"
+          offline "$PY" -I -B "$EXAMPLE/quickstart.py" | tee "$RUNNER_TEMP/langgraph-quickstart.log"
+          grep -Fq 'local_policy_status: DENIED' "$RUNNER_TEMP/langgraph-quickstart.log"
+          grep -Fq 'local_policy_executed: False' "$RUNNER_TEMP/langgraph-quickstart.log"
+          offline "$PY" -I -B "$EXAMPLE/offline_demo.py" | tee "$RUNNER_TEMP/langgraph-local.log"
+          grep -Fxq 'LANGGRAPH_SDK_DENY=PASS' "$RUNNER_TEMP/langgraph-local.log"
+          grep -Fxq 'LANGGRAPH_ALLOW_NO_EXECUTION_REQUEST=PASS' "$RUNNER_TEMP/langgraph-local.log"
+          grep -Fxq 'LANGGRAPH_BOUNDED_LOCAL_CLI_EXECUTION=PASS' "$RUNNER_TEMP/langgraph-local.log"
+          grep -Fxq 'LANGGRAPH_EXTERNAL_API_EXECUTION=NO' "$RUNNER_TEMP/langgraph-local.log"
+          offline "$PY" -I -B "$EXAMPLE/demo.py" | tee "$RUNNER_TEMP/langgraph-advanced.log"
+          grep -Fq 'Offline governance proof complete.' "$RUNNER_TEMP/langgraph-advanced.log"
+          echo "LANGGRAPH_ADVANCED_OFFLINE=PASS"
+          echo "LANGGRAPH_CERTIFICATION=PASS"
   dependency-resolution:
     runs-on: ubuntu-latest
     timeout-minutes: 15

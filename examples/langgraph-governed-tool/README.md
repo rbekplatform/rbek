@@ -45,9 +45,29 @@ local_policy_executed: False
 provider execution and it should not be described as equivalent to the
 canonical RBEK runtime gate.
 
+## Offline local execution proof
+
+Use the [supported CLI 0.2.2 installation](../../INSTALL.md) and a separate
+CPython 3.12 environment with the pinned requirements. After installing
+dependencies, run:
+
+```bash
+python offline_demo.py
+```
+
+This real LangGraph graph uses SDK 0.3.0a3 for local policy evaluation.
+For an allowed, explicitly requested proposal, it invokes the documented
+RBEK CLI customer-transform local action and checks the reported execution
+and evidence fields. It performs no weather request, model call, database
+action or external provider execution. A denial or an allowed proposal
+without an execution request does not invoke the CLI.
+
+The local positive path calls the CLI directly, not SDK
+`GovernedAction.execute`. It does not certify SDK live provider dispatch.
+
 ## Real governed provider execution
 
-Real governed provider execution requires the RBEK CLI:
+The live path is retained for separate validation; it is not covered by the offline certification. Real governed provider execution requires the RBEK CLI:
 
 ```bash
 curl -fsSL https://releases.rbekplatform.com/cli/stable/install.sh | bash
@@ -99,13 +119,13 @@ GovernedAction
 
 ## Advanced governance proof
 
-The original lower-level CLI reference remains available unchanged:
+The lower-level CLI reference requires CLI 0.2.2:
 
 ```bash
 ./demo.sh
 ```
 
-For the real external path:
+For the real external path (not part of offline certification):
 
 ```bash
 ./demo.sh --live

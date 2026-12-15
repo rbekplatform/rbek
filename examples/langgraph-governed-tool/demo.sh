@@ -14,8 +14,8 @@ if ! command -v rbek-cli >/dev/null 2>&1; then
     exit 20
 fi
 
-if [ "$(rbek-cli --version)" != "RBEK 0.2.0" ]; then
-    echo "Expected RBEK 0.2.0."
+if [ "$(rbek-cli --version)" != "RBEK 0.2.2" ]; then
+    echo "Expected RBEK 0.2.2."
     exit 21
 fi
 
