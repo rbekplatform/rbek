@@ -1,0 +1,121 @@
+{
+  "id": "RbekN8nOffline01",
+  "name": "RBEK - Offline governance reference",
+  "active": false,
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "ad5f496a-0b69-4a80-bf8d-4c56616632a0",
+      "name": "Manual Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://127.0.0.1:18765/demo",
+        "authentication": "none",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\"case\":\"deny\"}",
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "id": "ad5f496a-0b69-4a80-bf8d-4c56616632a1",
+      "name": "Deny above limit",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        240,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://127.0.0.1:18765/demo",
+        "authentication": "none",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\"case\":\"policy-only\"}",
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "id": "ad5f496a-0b69-4a80-bf8d-4c56616632a2",
+      "name": "Allow without execution",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        480,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://127.0.0.1:18765/demo",
+        "authentication": "none",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\"case\":\"local-transform\"}",
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "id": "ad5f496a-0b69-4a80-bf8d-4c56616632a3",
+      "name": "Allow local transformation",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        720,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "Manual Trigger": {
+      "main": [
+        [
+          {
+            "node": "Deny above limit",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Deny above limit": {
+      "main": [
+        [
+          {
+            "node": "Allow without execution",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Allow without execution": {
+      "main": [
+        [
+          {
+            "node": "Allow local transformation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "tags": []
+}
