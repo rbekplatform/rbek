@@ -1,0 +1,36 @@
+name: Public Distribution Inventory
+on:
+  push:
+    paths:
+      - "INSTALL.md"
+      - "docs/DISTRIBUTIONS.md"
+      - "tests/distribution/inventory.py"
+      - ".github/workflows/distribution-inventory.yml"
+  pull_request:
+    paths:
+      - "INSTALL.md"
+      - "docs/DISTRIBUTIONS.md"
+      - "tests/distribution/inventory.py"
+      - ".github/workflows/distribution-inventory.yml"
+permissions:
+  contents: read
+jobs:
+  inventory:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Compile and inspect exact public artifacts
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          python -m py_compile tests/distribution/inventory.py
+          python -I -B tests/distribution/inventory.py | tee "$RUNNER_TEMP/distribution-inventory.log"
+          test "$(grep -c '^PYPI_ARTIFACT_PASS ' "$RUNNER_TEMP/distribution-inventory.log")" = 6
+          test "$(grep -c '^CLI_ARTIFACT_PASS ' "$RUNNER_TEMP/distribution-inventory.log")" = 2
+          grep -Fxq 'DISTRIBUTION_INVENTORY=PASS' "$RUNNER_TEMP/distribution-inventory.log"

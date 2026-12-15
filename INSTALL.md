@@ -12,14 +12,16 @@ been certified for this distribution.
 Download and inspect the installer before running it:
 
 ```bash
-curl -fsSL https://releases.rbekplatform.com/cli/stable/install.sh -o rbek-install.sh
+curl -fsSL https://releases.rbekplatform.com/cli/stable/versions/0.2.2/install.sh -o rbek-install.sh
+printf '%s  %s\n' 99b6e9fb4a6032ed8e280690eae13948ded10c97957ee91221f23af9d4746b92 rbek-install.sh | sha256sum -c -
 bash -n rbek-install.sh
-RBEK_PYTHON=python3.12 bash rbek-install.sh
+RBEK_VERSION=0.2.2 RBEK_CHANNEL=stable RBEK_PYTHON=python3.12 bash rbek-install.sh
 export PATH="$HOME/.local/bin:$PATH"
 ```
 
-The installer resolves the current stable version from the official release
-channel and checks the archive against the published SHA256 checksum.
+The command above requests the exact release, rather than following a mutable
+Stable alias, and verifies the installer against the recorded digest. The
+installer checks the archive against the published checksum.
 Version 0.2.2 creates a dedicated Python environment and installs the
 bundled, hash-pinned dependencies without contacting PyPI.
 
@@ -43,9 +45,8 @@ Expected current stable output:
 RBEK 0.2.2
 ```
 
-The default runtime location is `$HOME/.local/share/rbek-cli/0.2.2`.
-Third-party notices, licenses and SBOMs are delivered in its `legal/`
-directory. The previous 0.2.1 release remains available on the release host.
+Use the installation output to locate the runtime and its `legal/`
+directory, which contains third-party notices, licenses and SBOMs. The previous 0.2.1 release remains available on the release host.
 The installer refuses to overwrite an existing 0.2.2 installation; do not
 remove an existing installation merely to repeat the quickstart.
 
@@ -57,9 +58,13 @@ Public stable artifacts are served from:
 https://releases.rbekplatform.com/cli/stable/
 ```
 
-The CLI release is separate from the PyPI bootstrap and container release
-tracks. Those tracks and older examples are not yet certified against CLI
-0.2.2; use the official CLI installer for the current supported path.
+The supported CLI distribution is separate from the historical PyPI bootstrap,
+the PyPI runtime package, the Alpha Python SDK and container releases.
+For the framework examples use a separate virtual environment with the exact
+SDK requirement `rbek==0.3.0a3`. Do not use an unqualified `pip install rbek`
+as a substitute for the supported CLI installer or the pinned SDK.
+See [Distribution contracts](docs/DISTRIBUTIONS.md) for the distinctions.
+Container and older bootstrap paths are not certified against this CLI.
 
 ## Developer access
 
