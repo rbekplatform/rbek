@@ -1,4 +1,4 @@
-# Distribution contracts — reconciliation candidate
+# Distribution contracts — public developer entry point
 
 The public release host, PyPI namespace and container track are distinct.
 Version equality is not evidence that two artifacts contain identical code.
@@ -9,6 +9,7 @@ Version equality is not evidence that two artifacts contain identical code.
 | PyPI rbek | 0.2.0 | Historical bootstrap, console command rbek | Not recommended with current CLI |
 | PyPI rbek | 0.2.2 | Published runtime distribution, documented rbek-cli and rbek.sdk interfaces | Separate artifact; equivalence not established |
 | PyPI rbek | 0.3.0a3 | Alpha integration SDK, local policy evaluation | Tested with CLI 0.2.2 in separate environments |
+| PyPI rbek | 0.3.0a7 | Alpha combined runtime and SDK distribution | Not the standalone SDK used by the examples; execution compatibility not established |
 
 Use [INSTALL.md](../INSTALL.md) for the CLI and the exact SDK pin in
 [INTEGRATIONS.md](INTEGRATIONS.md). Normal pip resolution of the shared
@@ -19,9 +20,10 @@ n8n does not require it.
 
 ## Published artifact inventory
 
-Public PyPI records on 15 December 2026 list the following files. The audit
-checks bytes against these independently recorded hashes, without importing
-or executing the PyPI artifacts.
+The pinned inventory CI covers the following six PyPI files recorded on
+15 December 2026. It verifies the recorded SHA256 values without importing
+or executing the PyPI artifacts. This table is a selected CI inventory,
+not an exhaustive list of published versions.
 
 | File | SHA256 |
 | --- | --- |
@@ -46,15 +48,45 @@ The versioned installer hash is
 `99b6e9fb4a6032ed8e280690eae13948ded10c97957ee91221f23af9d4746b92`.
 Neither hash is the PyPI wheel hash.
 
+## Additional historical inventory and licensing
+
+A separate static inventory on 15 December 2026 observed seven PyPI
+versions (0.2.0, 0.2.1, 0.2.2, 0.3.0a1, 0.3.0a2, 0.3.0a3 and 0.3.0a7).
+The [0.3.0a7 wheel](https://pypi.org/project/rbek/0.3.0a7/) had SHA256
+`1755687b08ae409f04a06120fa1d75b10f0db2c0581f9846c9c5b2215fd59404`.
+Static content comparison indicates that it combines the earlier PyPI
+runtime and SDK components. It is not a substitute for the exact 0.3.0a3
+SDK pin used by the integration examples. This additional observation is
+not covered by the six-artifact CI inventory below.
+
+The 0.2.2 runtime wheel declares proprietary licensing. The 0.3.0a3 SDK
+wheel includes the RBEK SDK Enterprise Ultra Premium License Agreement
+(EUPLA), version 1.3. The 0.3.0a7 wheel declares proprietary licensing and
+includes both existing legal texts. The respective existing terms remain
+applicable; this document does not grant, replace or expand any license.
+Public availability does not itself grant open-source redistribution rights.
+Review the terms supplied with the exact artifact before use or reuse.
+
+Private-source boundary assessment, verification of license scope and
+professional legal review are not complete. The inventory is not a
+certification of legal compliance or of the absence of private code.
+
 ## Historical bootstrap
 
-The repository's pyproject, rbek_pypi module and PyPI release workflow still
-describe 0.2.0. Its installer URL follows the mutable Stable alias with an
-old pinned hash; its runtime guard expects 0.2.0. Do not dispatch the legacy
-publication workflow or present this bootstrap as the supported current
-installation method. Preserve the existing package metadata and source
-until a package naming/versioning decision and separate publication
-authorization exist. No new package is produced by this candidate.
+The repository's pyproject and rbek_pypi module still describe 0.2.0.
+Its installer URL follows the mutable Stable alias with an old pinned
+hash; its runtime guard expects 0.2.0. Do not present this bootstrap as
+the supported current installation method.
+
+The historical [PyPI publisher](../.github/workflows/release.yml) and
+[GHCR publisher](../.github/workflows/container-release.yml) are
+fail-closed in this revision: manual dispatch only, no token permissions,
+no publication steps, and an unconditional failure. Earlier Git refs
+retain their original workflow contents; this is not a repository-wide
+disable. Do not run historical publication workflows. A new publication
+requires a separately authorized version-specific workflow and review.
+Existing package metadata, source and registry contents are unchanged.
+No new package or container publication is authorized by this change.
 
 ## Audit
 
