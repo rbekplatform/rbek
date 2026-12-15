@@ -64,7 +64,9 @@ For the framework examples use a separate virtual environment with the exact
 SDK requirement `rbek==0.3.0a3`. Do not use an unqualified `pip install rbek`
 as a substitute for the supported CLI installer or the pinned SDK.
 See [Distribution contracts](docs/DISTRIBUTIONS.md) for the distinctions.
-Container and older bootstrap paths are not certified against this CLI.
+The older bootstrap and existing registry images are not certified against
+this CLI. See the [local Docker candidate](docs/CONTAINER.md) for a separate
+build and offline validation path; no registry publication is implied.
 
 ## Developer access
 
